@@ -1,0 +1,2546 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>EcoHabit - Global Core Carbon Reduction Console</title>
+    
+    <!-- Meta tags for Native App Experience -->
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="EcoHabit">
+    <meta name="theme-color" content="#020617">
+
+    <!-- Inline PWA Manifest using Data URI to keep it 100% self-contained in 1 file -->
+    <link rel="manifest" href='data:application/manifest+json,{"name":"EcoHabit Carbon Console","short_name":"EcoHabit","start_url":".","display":"standalone","background_color":"#020617","theme_color":"#10b981","orientation":"portrait-primary","icons":[{"src":"https://placehold.co/192x192/10b981/ffffff?text=🌱","sizes":"192x192","type":"image/png","purpose":"any maskable"},{"src":"https://placehold.co/512x512/10b981/ffffff?text=🌱","sizes":"512x512","type":"image/png","purpose":"any maskable"}]}' />
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome for Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+    
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+            overscroll-behavior-y: contain; /* Prevents pull-to-refresh bounce on mobile */
+        }
+        .font-mono-tech {
+            font-family: 'Share Tech Mono', monospace;
+        }
+        /* Custom scrollbar styling */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(0,0,0,0.1);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(255,255,255,0.2);
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(255,255,255,0.4);
+        }
+
+        /* Fluid CSS transitions for Dynamic Theme Overrides */
+        .theme-transition {
+            transition: background 0.6s cubic-bezier(0.4, 0, 0.2, 1), 
+                        border-color 0.6s ease, 
+                        color 0.4s ease, 
+                        box-shadow 0.6s ease;
+        }
+
+        /* Dynamic Scanlines & Overlays */
+        .cyber-grid {
+            background-size: 24px 24px;
+            background-image: linear-gradient(to right, rgba(0, 255, 100, 0.05) 1px, transparent 1px),
+                              linear-gradient(to bottom, rgba(0, 255, 100, 0.05) 1px, transparent 1px);
+        }
+
+        @keyframes scan-line {
+            0% { transform: translateY(0%); }
+            50% { transform: translateY(100%); }
+            100% { transform: translateY(0%); }
+        }
+        .scanner-line {
+            animation: scan-line 3s infinite linear;
+        }
+
+        @keyframes float-gentle {
+            0% { transform: translateY(0px) rotate(0deg); }
+            50% { transform: translateY(-8px) rotate(2deg); }
+            100% { transform: translateY(0px) rotate(0deg); }
+        }
+        .float-animation {
+            animation: float-gentle 6s ease-in-out infinite;
+        }
+
+        /* Slide-down Toast Styling */
+        @keyframes slide-down {
+            0% { transform: translate(-50%, -100%); opacity: 0; }
+            15% { transform: translate(-50%, 16px); opacity: 1; }
+            85% { transform: translate(-50%, 16px); opacity: 1; }
+            100% { transform: translate(-50%, -100%); opacity: 0; }
+        }
+        .animate-toast {
+            animation: slide-down 6.5s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+
+        /* Smooth task exit and entry animations */
+        @keyframes fade-in-scale {
+            from { opacity: 0; transform: scale(0.95); }
+            to { opacity: 1; transform: scale(1); }
+        }
+        .task-appear {
+            animation: fade-in-scale 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+        }
+    </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col overflow-x-hidden antialiased theme-transition pb-safe" id="globalBody">
+
+    <!-- Custom Modal Alerts (No browser alerts rule) -->
+    <div id="customAlertModal" class="hidden fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-800 rounded-3xl p-6 max-w-sm w-full text-center space-y-4">
+            <div id="alertIconContainer" class="h-12 w-12 rounded-full mx-auto flex items-center justify-center text-xl"></div>
+            <div>
+                <h4 id="alertTitle" class="text-sm font-bold text-white font-mono-tech">System Update</h4>
+                <p id="alertDescription" class="text-xs text-slate-400 mt-2 leading-relaxed"></p>
+            </div>
+            <button onclick="closeCustomAlert()" class="w-full py-2.5 bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-bold font-mono-tech rounded-xl text-xs transition">
+                CONFIRM HANDSHAKE
+            </button>
+        </div>
+    </div>
+
+    <!-- Simulated System OTP/Action Push Toast Notification -->
+    <div id="simulatedPushToast" class="hidden fixed left-1/2 -translate-x-1/2 top-4 w-[92%] max-w-sm bg-slate-900/95 border border-amber-500/50 rounded-2xl p-4 shadow-2xl z-50 flex items-start gap-3 backdrop-blur-md animate-toast">
+        <div class="h-10 w-10 rounded-xl bg-amber-500/20 border border-amber-500/30 flex items-center justify-center text-amber-400 flex-shrink-0">
+            <i class="fa-solid fa-envelope-open-text"></i>
+        </div>
+        <div class="flex-1 min-w-0">
+            <div class="flex items-center justify-between">
+                <span class="text-[10px] font-bold text-amber-400 uppercase tracking-wider font-mono-tech">Local SMTP Service</span>
+                <span class="text-[8px] text-slate-500">Just Now</span>
+            </div>
+            <h4 class="text-xs font-bold text-white mt-0.5">Secure 6-Digit OTP Generated</h4>
+            <p class="text-[10px] text-slate-300 mt-1 leading-normal">Code: <span class="font-bold text-amber-400 font-mono-tech tracking-wider text-sm" id="toastOtpCode">------</span>. Use it to complete secure node verification.</p>
+            <button onclick="autofillFromToast()" class="mt-2 text-[9px] bg-amber-400 hover:bg-amber-500 text-slate-950 font-black px-3 py-1 rounded-lg flex items-center gap-1 transition">
+                <i class="fa-solid fa-pen-clip"></i> Auto-Fill Code
+            </button>
+        </div>
+    </div>
+
+    <!-- Smart PWA Native Installation Bar (Triggers if launched as web page) -->
+    <div id="pwaInstallBanner" class="bg-emerald-950/80 border-b border-emerald-500/30 px-4 py-2.5 flex items-center justify-between gap-3 text-xs backdrop-blur hidden">
+        <div class="flex items-center gap-2">
+            <span class="text-lg">📱</span>
+            <div>
+                <p class="font-bold text-white">Install EcoHabit App</p>
+                <p class="text-[10px] text-emerald-300">Save on your home screen for an immersive, edge-to-edge native experience.</p>
+            </div>
+        </div>
+        <div class="flex items-center gap-2 flex-shrink-0">
+            <button onclick="dismissPwaBanner()" class="text-slate-400 hover:text-white px-2 py-1">Dismiss</button>
+            <button id="btnInstallApp" class="bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-bold px-3 py-1.5 rounded-lg text-[10px] transition">Install Now</button>
+        </div>
+    </div>
+
+    <header class="border-b border-slate-800 bg-slate-900/80 backdrop-blur px-4 md:px-6 py-3 md:py-4 flex flex-col md:flex-row md:items-center justify-between gap-3 z-10">
+        <div class="flex items-center gap-3">
+            <div class="h-10 w-10 md:h-11 md:w-11 bg-emerald-500 rounded-2xl flex items-center justify-center shadow-lg shadow-emerald-500/20 flex-shrink-0">
+                <i class="fa-solid fa-leaf text-white text-lg md:text-xl"></i>
+            </div>
+            <div>
+                <h1 class="text-xl md:text-2xl font-black tracking-tight text-white flex items-center gap-2">
+                    EcoHabit <span class="text-[9px] bg-emerald-500/20 text-emerald-400 px-2.5 py-0.5 rounded-full border border-emerald-500/30 font-semibold font-mono-tech">PWA v4.6</span>
+                </h1>
+                <p class="text-[10px] text-slate-400">Global Synchronized Ledger, Real-time Communities & Hardware Overrides</p>
+            </div>
+        </div>
+        
+        <div class="flex items-center justify-between md:justify-end gap-3 text-xs font-mono-tech">
+            <div class="bg-slate-800/80 border border-slate-700 px-3 py-1.5 md:py-2 rounded-xl flex items-center gap-2">
+                <span class="h-2 w-2 md:h-3 md:w-3 rounded-full bg-amber-500 animate-pulse" id="globalStatusLed"></span>
+                <span id="globalStatusText" class="text-[10px] md:text-xs font-bold uppercase">Authorization Required</span>
+            </div>
+            <button onclick="resetApp()" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 hover:border-slate-600 text-slate-300 px-2.5 py-1.5 rounded-xl transition text-[10px] md:text-xs">
+                <i class="fa-solid fa-arrow-rotate-right"></i> Reset
+            </button>
+        </div>
+    </header>
+
+    <!-- Mobile Viewport Navigation Toggle (Only visible on mobile screens) -->
+    <div class="lg:hidden bg-slate-900 border-b border-slate-800 p-2 flex gap-2 z-10 sticky top-0">
+        <button id="mobTabBtnApp" onclick="toggleMobileInterface('app')" class="flex-1 py-2.5 rounded-xl font-bold font-mono-tech text-xs bg-emerald-500 text-slate-950 flex items-center justify-center gap-1.5 transition">
+            <i class="fa-solid fa-mobile-screen-button"></i>
+            <span>📱 ECOSYSTEM APP</span>
+        </button>
+        <button id="mobTabBtnDev" onclick="toggleMobileInterface('dev')" class="flex-1 py-2.5 rounded-xl font-bold font-mono-tech text-xs bg-slate-800 text-slate-400 hover:text-white flex items-center justify-center gap-1.5 transition">
+            <i class="fa-solid fa-toolbox"></i>
+            <span>🛠️ DEV SUITE & MAILBOX</span>
+        </button>
+    </div>
+
+    <!-- Main Workspace Container -->
+    <main class="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-4 md:gap-6 p-3 md:p-6 max-w-[1800px] w-full mx-auto">
+        
+        <!-- ================= MAIN MIDDLE COLUMN: THE ACTIVE PREFACE & DASHBOARD (7 Cols) ================= -->
+        <section id="mobileAppColumn" class="lg:col-span-7 flex flex-col gap-6">
+            
+            <div class="bg-slate-900/40 border border-slate-800/80 rounded-3xl p-4 md:p-6 backdrop-blur-sm relative overflow-hidden flex-1 flex flex-col justify-between min-h-[500px] md:min-h-[600px] theme-transition" id="appWorkspace">
+                <!-- Background Grid decoration for custom skins -->
+                <div class="absolute inset-0 pointer-events-none z-0 opacity-0" id="cyberGridBack"></div>
+                <div class="absolute inset-0 bg-gradient-to-b from-emerald-950/10 to-transparent z-0 transition-all duration-700" id="workspaceGradient"></div>
+
+                <!-- 1. ACCOUNT SECURITY CREATION GATE (Initially Visible) -->
+                <div id="scrAuth" class="relative z-10 flex-1 flex flex-col justify-center max-w-md mx-auto w-full py-4 md:py-8">
+                    <div class="text-center mb-6 md:mb-8">
+                        <div class="h-14 w-14 md:h-16 md:w-16 bg-emerald-500/20 border border-emerald-500/30 rounded-2xl flex items-center justify-center mx-auto mb-3 md:mb-4 float-animation">
+                            <i class="fa-solid fa-shield-halved text-emerald-400 text-2xl md:text-3xl"></i>
+                        </div>
+                        <h2 class="text-xl md:text-2xl font-bold text-white tracking-tight">Establish Secure Eco-Node</h2>
+                        <p class="text-[11px] md:text-xs text-slate-400 mt-2 leading-relaxed">Enter your secure credentials below. Social single sign-on is disabled to protect analytical privacy logs.</p>
+                    </div>
+
+                    <div class="space-y-4">
+                        <div>
+                            <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1.5">Node Authentication Email</label>
+                            <div class="relative">
+                                <span class="absolute left-3.5 top-3.5 text-slate-500"><i class="fa-solid fa-envelope"></i></span>
+                                <input type="email" id="inputEmail" value="pioneer@earthledger.net" class="w-full bg-slate-950 border border-slate-800 rounded-xl py-3 pl-10 pr-4 text-sm text-white focus:outline-none focus:border-emerald-500 transition">
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1.5">Secure Password Protocol</label>
+                            <div class="relative">
+                                <span class="absolute left-3.5 top-3.5 text-slate-500"><i class="fa-solid fa-key"></i></span>
+                                <input type="password" id="inputPassword" value="securepass123" class="w-full bg-slate-950 border border-slate-800 rounded-xl py-3 pl-10 pr-4 text-sm text-white focus:outline-none focus:border-emerald-500 transition">
+                            </div>
+                        </div>
+
+                        <!-- Touch friendly CTA choices -->
+                        <div class="space-y-2 pt-2">
+                            <button onclick="goToAgeCalibration()" class="w-full py-3 bg-emerald-500 hover:bg-emerald-600 active:scale-95 rounded-xl font-bold text-sm text-slate-950 flex items-center justify-center gap-2 shadow-lg shadow-emerald-500/20 transition-all min-h-[48px]">
+                                <span>Continue to Calibration</span>
+                                <i class="fa-solid fa-arrow-right"></i>
+                            </button>
+
+                            <button onclick="bypassOnboarding()" class="w-full py-3 bg-slate-850 hover:bg-slate-800 active:scale-95 text-slate-300 hover:text-white rounded-xl font-bold text-xs border border-slate-700 flex items-center justify-center gap-2 transition min-h-[48px]">
+                                <i class="fa-solid fa-bolt text-amber-400"></i>
+                                <span>⚡ Quick Login (Skip Verification)</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 2. AGE SELECTION & COMPLIANCE GATE (Step 2) -->
+                <div id="scrAge" class="hidden relative z-10 flex-1 flex flex-col justify-center max-w-md mx-auto w-full py-4 md:py-8">
+                    <div class="text-center mb-6">
+                        <div class="h-14 w-14 bg-cyan-500/20 border border-cyan-500/30 rounded-2xl flex items-center justify-center mx-auto mb-3">
+                            <i class="fa-solid fa-person-arrow-up-from-line text-cyan-400 text-2xl"></i>
+                        </div>
+                        <h2 class="text-xl md:text-2xl font-bold text-white tracking-tight">Biometric Calibration</h2>
+                        <p class="text-[11px] md:text-xs text-slate-400 mt-2">Required for COPPA legal age gates and customized cardiac threshold multipliers.</p>
+                    </div>
+
+                    <div class="space-y-6 bg-slate-950/80 p-4 md:p-6 rounded-2xl border border-slate-800">
+                        <div>
+                            <div class="flex justify-between items-center mb-2">
+                                <label class="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Calibration Age</label>
+                                <span class="text-md font-bold text-cyan-400 font-mono-tech" id="ageValDisplay">26 Years</span>
+                            </div>
+                            <input type="range" id="inputAge" min="10" max="85" value="26" oninput="updateAgeCalibration(this.value)" class="w-full h-2 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-cyan-400">
+                            <div class="flex justify-between text-[9px] text-slate-500 font-mono-tech mt-1">
+                                <span>10 Years</span>
+                                <span>85 Years</span>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-3 pt-2">
+                            <div class="bg-slate-900 p-3 rounded-xl border border-slate-800">
+                                <span class="block text-[8px] text-slate-500 uppercase font-mono-tech">Base HR Threshold</span>
+                                <span class="text-base md:text-lg font-bold text-white font-mono-tech" id="calibHeartRate">72 BPM</span>
+                            </div>
+                            <div class="bg-slate-900 p-3 rounded-xl border border-slate-800">
+                                <span class="block text-[8px] text-slate-500 uppercase font-mono-tech">Dynamic Level Cap</span>
+                                <span class="text-xs md:text-sm font-bold text-white font-mono-tech" id="calibMaxLevel">None (18+)</span>
+                            </div>
+                        </div>
+
+                        <div class="bg-amber-500/10 border border-amber-500/20 p-3 rounded-xl flex gap-2.5 items-start" id="coppaWarningBox">
+                            <i class="fa-solid fa-circle-info text-amber-400 text-sm mt-0.5"></i>
+                            <p class="text-[10px] text-slate-300 leading-normal">
+                                Standard privacy protocols are calibrated for safe global operations. 
+                            </p>
+                        </div>
+
+                        <button onclick="triggerEmailOTP()" class="w-full py-3 bg-cyan-500 hover:bg-cyan-600 text-slate-950 rounded-xl font-bold text-xs font-mono-tech flex items-center justify-center gap-2 transition min-h-[48px]">
+                            <span>DISPATCH SECURE CRYPTO OTP</span>
+                            <i class="fa-solid fa-paper-plane"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 3. EMAIL OTP AUTHENTICATION SCREEN (Step 3) -->
+                <div id="scrOtp" class="hidden relative z-10 flex-1 flex flex-col justify-center max-w-md mx-auto w-full py-4 md:py-8">
+                    <div class="text-center mb-6">
+                        <div class="h-14 w-14 bg-amber-500/20 border border-amber-500/30 rounded-2xl flex items-center justify-center mx-auto mb-3">
+                            <i class="fa-solid fa-envelope-shield text-amber-400 text-2xl"></i>
+                        </div>
+                        <h2 class="text-xl md:text-2xl font-bold text-white tracking-tight">Confirm OTP Authentication</h2>
+                        <p class="text-[11px] md:text-xs text-slate-400 mt-2">A temporary 6-digit cryptographic key was forwarded to your email address.</p>
+                    </div>
+
+                    <div class="bg-slate-950/80 p-4 md:p-6 rounded-2xl border border-slate-800 space-y-4">
+                        <div class="bg-amber-500/10 border border-amber-500/20 px-3 py-2 rounded-lg text-[10px] text-amber-300 flex items-center justify-between">
+                            <span><i class="fa-regular fa-clock mr-1"></i> Expires in: 09:59</span>
+                            <button onclick="triggerEmailOTP()" class="font-bold underline hover:text-amber-200">Resend Code</button>
+                        </div>
+
+                        <div>
+                            <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1.5 text-center">Enter 6-Digit OTP</label>
+                            <input type="text" id="inputOtp" placeholder="••••••" maxlength="6" class="w-full bg-slate-900 border border-slate-700 rounded-xl py-3 text-center text-lg md:text-xl font-bold font-mono-tech tracking-[0.5em] text-white focus:outline-none focus:border-amber-400 transition">
+                        </div>
+
+                        <button onclick="verifyEmailOTP()" class="w-full py-3 bg-amber-500 hover:bg-amber-600 text-slate-950 rounded-xl font-bold text-xs font-mono-tech flex items-center justify-center gap-2 transition min-h-[48px]">
+                            <span>VERIFY SECURE PASSCODE</span>
+                            <i class="fa-solid fa-circle-check"></i>
+                        </button>
+                        
+                        <p class="text-[10px] text-slate-400 text-center leading-relaxed mt-2">
+                            💡 OTP sent! On phones, look at the top for our **glowing toast notification**, or view the simulated inbox.
+                        </p>
+                    </div>
+                </div>
+
+                <!-- 4. CHOOSE ECO-PET AVATAR COMPANION (Step 4) -->
+                <div id="scrPetSetup" class="hidden relative z-10 flex-1 flex flex-col justify-center max-w-md mx-auto w-full py-4 md:py-8">
+                    <div class="text-center mb-6">
+                        <div class="h-14 w-14 bg-emerald-500/20 border border-emerald-500/30 rounded-2xl flex items-center justify-center mx-auto mb-3 float-animation">
+                            <span class="text-3xl">🌱</span>
+                        </div>
+                        <h2 class="text-xl md:text-2xl font-bold text-white tracking-tight">Select Your Eco-Pet Companion</h2>
+                        <p class="text-[11px] md:text-xs text-slate-400 mt-2">This dynamic entity mirrors your actual tracking analytics. Give it a title and watch it evolve.</p>
+                    </div>
+
+                    <div class="bg-slate-950/80 p-4 md:p-6 rounded-2xl border border-slate-800 space-y-4">
+                        <div>
+                            <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1.5">Companion Designation Name</label>
+                            <input type="text" id="inputPetName" value="Grooty" class="w-full bg-slate-900 border border-slate-700 rounded-xl py-2.5 px-4 text-xs text-white focus:outline-none focus:border-emerald-400">
+                        </div>
+
+                        <div>
+                            <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1.5">Eco-Pet Archetype Base</label>
+                            <div class="grid grid-cols-3 gap-2">
+                                <button onclick="selectPetBase('🌱', 'Leafy Sprout')" id="btnPet-1" class="border-2 border-emerald-500 bg-slate-900 p-2.5 rounded-xl flex flex-col items-center gap-1 min-h-[70px]">
+                                    <span class="text-xl md:text-2xl">🌱</span>
+                                    <span class="text-[8px] font-bold text-slate-400">Sprout</span>
+                                </button>
+                                <button onclick="selectPetBase('🥚', 'Mystic Shell')" id="btnPet-2" class="border border-slate-800 hover:border-slate-700 bg-slate-900 p-2.5 rounded-xl flex flex-col items-center gap-1 min-h-[70px]">
+                                    <span class="text-xl md:text-2xl">🥚</span>
+                                    <span class="text-[8px] font-bold text-slate-400">Mystic Egg</span>
+                                </button>
+                                <button onclick="selectPetBase('🐾', 'Woodland Cub')" id="btnPet-3" class="border border-slate-800 hover:border-slate-700 bg-slate-900 p-2.5 rounded-xl flex flex-col items-center gap-1 min-h-[70px]">
+                                    <span class="text-xl md:text-2xl">🐾</span>
+                                    <span class="text-[8px] font-bold text-slate-400">Forest Cub</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <button onclick="completeOnboarding()" class="w-full py-3 bg-emerald-500 hover:bg-emerald-600 text-slate-950 rounded-xl font-bold text-xs font-mono-tech flex items-center justify-center gap-2 transition min-h-[48px]">
+                            <span>INITIALIZE ECOSYSTEM HUB</span>
+                            <i class="fa-solid fa-power-off"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 5. MAIN ACTIVE APP WORKSPACE (Visible after Auth sequence completes) -->
+                <div id="mainDashboard" class="hidden relative z-10 flex-1 flex flex-col justify-between gap-4">
+                    
+                    <!-- Top Workspace Header Profile -->
+                    <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-slate-950/80 p-3 md:p-4 rounded-2xl border border-slate-800">
+                        <div class="flex items-center gap-3">
+                            <div class="relative flex-shrink-0">
+                                <div class="h-12 w-12 md:h-14 md:w-14 rounded-2xl bg-slate-900 border-2 border-emerald-500/80 flex items-center justify-center text-2xl md:text-3xl shadow-lg float-animation" id="petAvatarBadge">🌱</div>
+                                <span class="absolute -bottom-1.5 -right-1.5 bg-emerald-500 text-slate-950 font-bold font-mono-tech text-[9px] md:text-[10px] h-5 w-5 rounded-full flex items-center justify-center border-2 border-slate-950" id="currentLevelBadge">1</span>
+                            </div>
+                            <div class="min-w-0">
+                                <div class="flex items-center gap-2 flex-wrap">
+                                    <h3 class="text-xs md:text-sm font-bold text-white font-mono-tech truncate max-w-[130px] md:max-w-[160px]" id="userTitleEmail">pioneer@earthledger.net</h3>
+                                    <span class="text-[8px] font-black tracking-widest bg-emerald-500/20 border border-emerald-500/40 text-emerald-400 px-2 py-0.5 rounded-full" id="userProgressionRank">SPROUT NODE</span>
+                                </div>
+                                <p class="text-[9px] md:text-[10px] text-slate-400 mt-0.5">Pet: <span class="font-bold text-white" id="petNameBadge">Grooty</span> • <span class="text-emerald-400" id="companionStatus">Forest Stable</span></p>
+                                
+                                <!-- Active Telemetry display -->
+                                <div class="flex items-center gap-3 mt-1.5 text-[9px] text-slate-400 font-mono-tech">
+                                    <span><i class="fa-solid fa-heartpulse text-rose-500 animate-pulse"></i> HR: <span id="telemetryHr">72</span> BPM</span>
+                                    <span><i class="fa-solid fa-gauge-simple-high text-cyan-400"></i> Speed: <span id="telemetrySpeed">4.5 km/h</span></span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Eco-Credits Display -->
+                        <div class="flex items-center gap-2.5 bg-slate-900 border border-slate-800 p-2 px-3 md:px-4 rounded-xl w-full sm:w-auto justify-between sm:justify-start">
+                            <div class="text-left">
+                                <span class="block text-[8px] text-slate-500 uppercase tracking-widest font-mono-tech">Eco-Credits</span>
+                                <span class="text-base md:text-lg font-black text-emerald-400 font-mono-tech" id="ecoPointsDisplay">250</span>
+                            </div>
+                            <div class="h-8 w-8 bg-emerald-500/10 rounded-lg flex items-center justify-center text-emerald-400">
+                                <i class="fa-solid fa-wallet text-sm"></i>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Progress XP Meter -->
+                    <div class="bg-slate-950/60 p-3 rounded-xl border border-slate-800/80">
+                        <div class="flex justify-between items-center text-[9px] font-mono-tech mb-1">
+                            <span class="text-slate-400">XP PROGRESSION MATRIX</span>
+                            <span class="text-emerald-400 font-bold" id="xpTextDisplay">25 / 100 XP</span>
+                        </div>
+                        <div class="w-full bg-slate-900 h-2 rounded-full overflow-hidden border border-slate-800">
+                            <div class="bg-gradient-to-r from-emerald-500 to-cyan-400 h-full rounded-full transition-all duration-700" id="xpProgressBar" style="width: 25%"></div>
+                        </div>
+                    </div>
+
+                    <!-- CENTRAL SECTIONS SWAPPERS -->
+                    <div class="flex-1 min-h-[300px] overflow-y-auto py-2">
+                        
+                        <!-- TAB 1: DAILY CARBON REDUCTION TASKS -->
+                        <div id="tab_tasks" class="space-y-3">
+                            <div class="flex justify-between items-center px-1">
+                                <span class="text-[9px] md:text-[10px] font-bold text-slate-400 uppercase tracking-widest font-mono-tech">Dynamic Carbon-Reducing Queue</span>
+                                <span class="text-[10px] font-mono-tech text-emerald-400 font-bold" id="savedCarbonValue">12.4 kg CO₂ Saved</span>
+                            </div>
+
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-3" id="taskListContainer">
+                                <!-- Tasks dynamically populated and replaced with animated cards -->
+                            </div>
+                        </div>
+
+                        <!-- TAB 2: ECO GUILDS (COMMUNITIES) -->
+                        <div id="tab_guilds" class="hidden space-y-3">
+                            <!-- Verification Warning locked element -->
+                            <div id="guildLockedState" class="bg-amber-500/10 border border-amber-500/20 rounded-2xl p-5 md:p-6 text-center space-y-3">
+                                <div class="h-11 w-11 bg-amber-500/15 border border-amber-500/30 rounded-full flex items-center justify-center mx-auto text-amber-400">
+                                    <i class="fa-solid fa-lock text-base"></i>
+                                </div>
+                                <div>
+                                    <h4 class="text-xs md:text-sm font-bold text-white">Guild Deployment Access Locked</h4>
+                                    <p class="text-[10px] text-slate-400 mt-1 max-w-sm mx-auto leading-relaxed">
+                                        Only qualified **Level 16+ Apex Eco-Guardians** can initiate custom invite-only email networks. Currently: <span class="text-amber-400 font-bold">Level <span class="curLevelTxt">1</span></span>.
+                                    </p>
+                                </div>
+                                <div class="pt-2 flex justify-center gap-2">
+                                    <button onclick="cheatUpgradeLevel()" class="bg-amber-500 hover:bg-amber-600 active:scale-95 text-slate-950 font-bold font-mono-tech text-[9px] md:text-[10px] px-3.5 py-2 rounded-lg transition shadow">
+                                        🚀 Instant Level 16 (Cheat Upgrade)
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- Unlocked Guild Portal -->
+                            <div id="guildInterface" class="hidden space-y-3">
+                                <div class="flex justify-between items-center px-1">
+                                    <span class="text-[10px] font-bold text-slate-400 uppercase tracking-widest font-mono-tech">Active Invite-Only Guild Networks</span>
+                                    <button onclick="showCreateGuildModal()" class="bg-emerald-500 hover:bg-emerald-600 text-slate-950 text-[9px] md:text-[10px] font-bold font-mono-tech px-3 py-1.5 rounded-lg transition shadow">
+                                        <i class="fa-solid fa-square-plus mr-1"></i> Create Guild
+                                    </button>
+                                </div>
+
+                                <div class="bg-slate-950 border border-slate-800 p-4 rounded-2xl space-y-4">
+                                    <div class="flex justify-between items-start">
+                                        <div>
+                                            <div class="flex items-center gap-2">
+                                                <h4 class="text-sm font-bold text-emerald-400 font-mono-tech" id="guildNameTitle">EcoHabit Pioneers</h4>
+                                                <button onclick="showRenameTeamModal()" class="text-slate-400 hover:text-emerald-400 transition" title="Rename Active Team">
+                                                    <i class="fa-solid fa-pen-to-square text-xs"></i>
+                                                </button>
+                                            </div>
+                                            <span class="text-[8px] bg-slate-900 border border-slate-800 text-slate-400 px-2 py-0.5 rounded font-mono-tech">INVITE-ONLY METRICS</span>
+                                        </div>
+                                        <div class="text-right">
+                                            <span class="block text-[8px] text-slate-500 uppercase font-mono-tech">Collective Target Goal</span>
+                                            <span class="text-xs font-bold text-white font-mono-tech" id="guildTargetGoal">Save 500 kg CO₂</span>
+                                        </div>
+                                    </div>
+
+                                    <!-- Community Shared Ledger -->
+                                    <div class="bg-slate-900/80 p-3 rounded-xl border border-slate-800 space-y-2">
+                                        <div class="flex justify-between items-center text-[10px] font-mono-tech">
+                                            <span class="text-slate-300">Shared Verification Progress</span>
+                                            <span class="text-emerald-400 font-bold" id="guildLedgerSummaryText">182 kg / 500 kg CO₂ Saved</span>
+                                        </div>
+                                        <div class="w-full bg-slate-950 h-1.5 rounded-full overflow-hidden">
+                                            <div class="bg-emerald-400 h-full transition-all duration-500" id="guildLedgerProgressBar" style="width: 36.4%"></div>
+                                        </div>
+                                    </div>
+
+                                    <!-- Dynamic Member Auto-Detector Form -->
+                                    <div class="bg-slate-900/50 p-3.5 rounded-xl border border-slate-800/80 space-y-2">
+                                        <span class="block text-[9px] text-slate-400 font-mono-tech uppercase tracking-wider">📡 Local Node Peer Detector</span>
+                                        <div class="flex gap-2">
+                                            <div class="flex-1 min-w-0 relative">
+                                                <input type="email" id="guildInviteInput" oninput="detectEmailNode(this.value)" placeholder="Enter member email (e.g. friend@net)..." class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-xs text-white focus:outline-none focus:border-emerald-500 font-mono-tech font-bold">
+                                            </div>
+                                            <button onclick="addMemberToActiveGuild()" class="bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-bold px-4 py-2 rounded-lg text-xs font-mono-tech transition-all flex-shrink-0 flex items-center gap-1.5 min-h-[36px]">
+                                                <i class="fa-solid fa-user-plus"></i> Add
+                                            </button>
+                                        </div>
+                                        <div id="nodeDetectionBadge" class="text-[9px] font-mono-tech text-slate-500 flex items-center gap-1.5 px-1">
+                                            <i class="fa-solid fa-circle-nodes"></i> Waiting for input detection...
+                                        </div>
+                                    </div>
+
+                                    <!-- Members List -->
+                                    <div>
+                                        <span class="block text-[9px] text-slate-500 font-mono-tech uppercase mb-2">Immutable Peer Network Signatures</span>
+                                        <div class="space-y-1.5 max-h-32 overflow-y-auto" id="guildMembersList">
+                                            <!-- Dynamically populated -->
+                                        </div>
+                                    </div>
+
+                                    <!-- Joint Task Simulation Console -->
+                                    <div class="border-t border-slate-800 pt-3 space-y-2">
+                                        <span class="block text-[9px] text-slate-500 font-mono-tech uppercase">Simulate Joint Witness Protocol Tasks</span>
+                                        <div class="grid grid-cols-2 gap-2">
+                                            <button onclick="triggerJointWitnessTask('cleanup')" class="bg-slate-900 hover:bg-slate-800 border border-slate-800 hover:border-slate-700 p-2.5 rounded-xl text-left transition flex items-center justify-between min-h-[44px]">
+                                                <div>
+                                                    <span class="block text-[10px] font-bold text-white">Cleanup Bluetooth Mesh</span>
+                                                    <span class="text-[8px] text-slate-400 block">Requires 4 adjacent devices</span>
+                                                </div>
+                                                <span class="text-[9px] text-emerald-400 font-mono-tech">+500 Cr</span>
+                                            </button>
+                                            <button onclick="triggerJointWitnessTask('carpool')" class="bg-slate-900 hover:bg-slate-800 border border-slate-800 hover:border-slate-700 p-2.5 rounded-xl text-left transition flex items-center justify-between min-h-[44px]">
+                                                <div>
+                                                    <span class="block text-[10px] font-bold text-white">Carpool Selfie Sync</span>
+                                                    <span class="text-[8px] text-slate-400 block">Matches overlapping GPS</span>
+                                                </div>
+                                                <span class="text-[9px] text-emerald-400 font-mono-tech">+300 Cr</span>
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- TAB 3: REDEEM VISUAL ARCHITECTURES (SKINS) -->
+                        <div id="tab_themes" class="hidden space-y-3">
+                            <span class="block text-[10px] font-bold text-slate-400 uppercase tracking-widest font-mono-tech px-1">Visual Skin Storefront Overrides</span>
+                            
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3" id="themeStoreContainer">
+                                <!-- Managed dynamically -->
+                            </div>
+                        </div>
+
+                    </div>
+
+                    <!-- BOTTOM NAVIGATION ARCHITECTURE -->
+                    <div class="mt-4 border-t border-slate-800/80 pt-3 flex bg-slate-950 p-1 rounded-2xl border border-slate-800">
+                        <button onclick="switchTab('tasks')" id="btnTab-tasks" class="flex-1 py-2.5 text-center rounded-xl font-bold font-mono-tech text-[10px] bg-slate-900 text-emerald-400 transition flex flex-col items-center gap-1 min-h-[44px]">
+                            <i class="fa-solid fa-list-check text-xs"></i>
+                            <span>REDUCTION TASKS</span>
+                        </button>
+                        <button onclick="switchTab('guilds')" id="btnTab-guilds" class="flex-1 py-2.5 text-center rounded-xl font-bold font-mono-tech text-[10px] text-slate-400 hover:text-white transition flex flex-col items-center gap-1 min-h-[44px]">
+                            <i class="fa-solid fa-users-line text-xs"></i>
+                            <span>ECO GUILDS</span>
+                        </button>
+                        <button onclick="switchTab('themes')" id="btnTab-themes" class="flex-1 py-2.5 text-center rounded-xl font-bold font-mono-tech text-[10px] text-slate-400 hover:text-white transition flex flex-col items-center gap-1 min-h-[44px]">
+                            <i class="fa-solid fa-palette text-xs"></i>
+                            <span>REDEEM SKINS</span>
+                        </button>
+                    </div>
+
+                    <!-- Peer Node Signal ID footer for global matching discovery -->
+                    <div class="text-center text-[8px] font-mono-tech text-slate-600 border-t border-slate-900 pt-2 flex justify-between items-center px-1">
+                        <span>NODE SIGNATURE PROTOCOL</span>
+                        <span id="currentUidSignature" class="cursor-pointer hover:text-emerald-400 truncate max-w-[200px]" onclick="copyNodeSignature()">Awaiting secure auth...</span>
+                    </div>
+
+                </div>
+
+            </div>
+
+        </section>
+
+        <!-- ================= RIGHT COLUMN: INTERACTIVE HARDWARE OVERRIDES & IMMUTABLE NEURAL LEDGER (5 Cols) ================= -->
+        <section id="mobileDevColumn" class="hidden lg:col-span-5 lg:flex flex-col gap-6">
+            
+            <!-- Simulated Local SMTP Mailbox -->
+            <div class="bg-slate-900/50 border border-slate-800 rounded-3xl p-5 backdrop-blur-sm flex flex-col">
+                <div class="flex items-center justify-between mb-3 border-b border-slate-800 pb-2.5">
+                    <div class="flex items-center gap-2">
+                        <i class="fa-solid fa-inbox text-amber-400"></i>
+                        <h3 class="text-xs font-bold text-white uppercase tracking-wider font-mono-tech">Simulated Local SMTP Mailbox</h3>
+                    </div>
+                    <span class="text-[9px] bg-amber-500/10 border border-amber-500/30 text-amber-400 px-2 py-0.5 rounded font-mono-tech animate-pulse">LIVE NODE</span>
+                </div>
+                
+                <p class="text-[10px] text-slate-400 mb-2.5 leading-relaxed">
+                    All app communication requests (OTPs, community invites, signatures) arrive instantly inside this sandbox client:
+                </p>
+
+                <!-- Incoming Mails Feed -->
+                <div class="bg-slate-950 rounded-xl p-2.5 max-h-40 overflow-y-auto space-y-2 border border-slate-800 text-xs min-h-[140px]" id="simulatedMailboxContainer">
+                    <div class="text-slate-500 text-center py-8 font-mono-tech text-[10px]">
+                        Mailbox idle. Waiting for telemetry registration triggers...
+                    </div>
+                </div>
+            </div>
+
+            <!-- Phone Hardware & Sensors Overrides -->
+            <div class="bg-slate-900/50 border border-slate-800 rounded-3xl p-5 backdrop-blur-sm space-y-4">
+                <div class="flex items-center justify-between mb-1">
+                    <div class="flex items-center gap-2">
+                        <i class="fa-solid fa-gauge-high text-cyan-400"></i>
+                        <h3 class="text-xs font-bold text-white uppercase tracking-wider font-mono-tech">Phone Hardware & Sensors Overrides</h3>
+                    </div>
+                    <span class="text-[9px] bg-slate-950 border border-slate-800 text-slate-400 px-2 py-0.5 rounded font-mono-tech">Developer Mode</span>
+                </div>
+
+                <!-- Sensor Override Controls -->
+                <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-2 xl:grid-cols-4 gap-2">
+                    <button onclick="sensorOverrideTransit('walking')" class="bg-slate-950 hover:bg-slate-800 border border-slate-800 p-2 rounded-xl text-center transition flex flex-col items-center justify-center gap-1.5 text-xs text-white min-h-[50px]">
+                        <i class="fa-solid fa-person-walking text-emerald-400"></i>
+                        <span class="font-bold text-[10px]">Walking</span>
+                        <span class="text-[8px] text-slate-500 font-mono-tech">4.5 km/h</span>
+                    </button>
+                    <button onclick="sensorOverrideTransit('cycling')" class="bg-slate-950 hover:bg-slate-800 border border-slate-800 p-2 rounded-xl text-center transition flex flex-col items-center justify-center gap-1.5 text-xs text-white min-h-[50px]">
+                        <i class="fa-solid fa-bicycle text-emerald-400"></i>
+                        <span class="font-bold text-[10px]">Cycling</span>
+                        <span class="text-[8px] text-slate-500 font-mono-tech">18 km/h</span>
+                    </button>
+                    <button onclick="sensorOverrideTransit('transit')" class="bg-slate-950 hover:bg-slate-800 border border-slate-800 p-2 rounded-xl text-center transition flex flex-col items-center justify-center gap-1.5 text-xs text-white min-h-[50px]">
+                        <i class="fa-solid fa-train-subway text-cyan-400"></i>
+                        <span class="font-bold text-[10px]">Metro Rail</span>
+                        <span class="text-[8px] text-slate-500 font-mono-tech">65 km/h</span>
+                    </button>
+                    <button onclick="sensorOverrideTransit('driving')" id="btnSimOverrideDriving" class="bg-slate-950 hover:bg-slate-800 border border-slate-800 p-2 rounded-xl text-center transition flex flex-col items-center justify-center gap-1.5 text-xs text-white min-h-[50px]">
+                        <i class="fa-solid fa-car-side text-rose-400"></i>
+                        <span class="font-bold text-[10px] text-rose-400">Car Trip</span>
+                        <span class="text-[8px] text-rose-500 font-mono-tech">85 km/h</span>
+                    </button>
+                </div>
+
+                <!-- API Simulators -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                    <div class="bg-slate-950 p-3 rounded-xl border border-slate-800 space-y-2">
+                        <span class="text-[9px] text-slate-400 uppercase tracking-widest font-mono-tech block mb-1">Live Carbon Grid Window</span>
+                        <div class="flex gap-2">
+                            <button onclick="apiOverrideGrid('clean')" class="flex-1 bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-emerald-300 py-1.5 px-2 rounded-lg text-[10px] font-mono-tech font-bold transition min-h-[32px]">
+                                <i class="fa-solid fa-wind mr-1"></i> Clean Wind
+                            </button>
+                            <button onclick="apiOverrideGrid('dirty')" class="flex-1 bg-rose-500/20 hover:bg-rose-500/30 border border-rose-500/40 text-rose-300 py-1.5 px-2 rounded-lg text-[10px] font-mono-tech font-bold transition min-h-[32px]">
+                                <i class="fa-solid fa-smog mr-1"></i> Peak Gas
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="bg-slate-950 p-3 rounded-xl border border-slate-800 space-y-2">
+                        <span class="text-[9px] text-slate-400 uppercase tracking-widest font-mono-tech block mb-1">Fast Admin Hacks</span>
+                        <div class="flex gap-2">
+                            <button onclick="addCheatCredits(2000)" class="flex-1 bg-indigo-500/20 hover:bg-indigo-500/30 border border-indigo-500/40 text-indigo-300 py-1.5 px-2 rounded-lg text-[9px] font-mono-tech font-bold transition min-h-[32px]">
+                                <i class="fa-solid fa-coins mr-1"></i> +2000
+                            </button>
+                            <button onclick="cheatUpgradeLevel()" class="flex-1 bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-300 py-1.5 px-2 rounded-lg text-[9px] font-mono-tech font-bold transition min-h-[32px]">
+                                <i class="fa-solid fa-crown mr-1"></i> Level 16
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Immutable On-Device Neural Ledger Logs -->
+            <div class="bg-slate-900/50 border border-slate-800 rounded-3xl p-5 backdrop-blur-sm flex-1 flex flex-col min-h-[250px]">
+                <div class="flex items-center justify-between mb-3 border-b border-slate-800 pb-2">
+                    <div class="flex items-center gap-2">
+                        <i class="fa-solid fa-microchip text-emerald-400"></i>
+                        <h3 class="text-xs font-bold text-white uppercase tracking-wider font-mono-tech">On-Device Neural Ledger Logs</h3>
+                    </div>
+                    <span class="text-[9px] bg-slate-950 border border-slate-800 text-slate-400 px-2 py-0.5 rounded font-mono-tech">Telemetry Logs</span>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2 gap-4 flex-1">
+                    <!-- Text Logs terminal -->
+                    <div class="flex flex-col h-full">
+                        <span class="text-[9px] text-slate-500 uppercase tracking-widest font-mono-tech mb-1.5">SHA-256 Chain Logs</span>
+                        <div class="bg-slate-950 rounded-xl p-3 flex-1 font-mono-tech text-[10px] text-emerald-500 overflow-y-auto space-y-1.5 h-44 border border-slate-800/80" id="devConsoleLogs">
+                            <!-- Populated in JS via simulateLog() -->
+                        </div>
+                    </div>
+
+                    <!-- On-Device CV Diagnostics -->
+                    <div class="bg-slate-950 rounded-xl p-3.5 border border-slate-800/80 flex flex-col justify-between h-44">
+                        <div>
+                            <span class="text-[9px] text-slate-400 uppercase tracking-widest font-mono-tech block mb-2">On-Device CV Diagnostics</span>
+                            <div class="space-y-2 text-[10px] font-mono-tech">
+                                <div class="flex justify-between">
+                                    <span class="text-slate-500">Target Segment</span>
+                                    <span id="diagTarget" class="text-emerald-400">N/A</span>
+                                </div>
+                                <div class="w-full bg-slate-900 h-1.5 rounded-full overflow-hidden">
+                                    <div class="bg-emerald-400 h-full w-0 transition-all duration-300" id="diagTargetProgress"></div>
+                                </div>
+                                <div class="flex justify-between">
+                                    <span class="text-slate-500">Forbidden Scans</span>
+                                    <span id="diagForbidden" class="text-emerald-400">Clear</span>
+                                </div>
+                                <div class="flex justify-between">
+                                    <span class="text-slate-500">GPS Geo-Check</span>
+                                    <span id="diagGps" class="text-emerald-400">N/A</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="bg-slate-900 p-2 rounded-lg flex items-center justify-between border border-slate-800/80">
+                            <span class="text-[9px] text-slate-500 font-mono-tech">Action State:</span>
+                            <span class="text-[9px] font-mono-tech font-bold bg-emerald-500/20 text-emerald-400 px-2 py-0.5 rounded" id="diagVerifyVerdict">AWAITING TRIGGER</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </section>
+
+    </main>
+
+    <!-- Photo Capture Camera overlay Modal -->
+    <div id="cameraCaptureOverlay" class="hidden fixed inset-0 bg-slate-950/95 z-50 flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-800 max-w-lg w-full rounded-3xl p-6 space-y-4">
+            <div class="flex justify-between items-center border-b border-slate-800 pb-3">
+                <div>
+                    <h3 class="text-xs font-bold text-white uppercase font-mono-tech tracking-wider">AI Local Photo-Proof Engine</h3>
+                    <p class="text-[10px] text-slate-400" id="proofTargetName">Scan target context</p>
+                </div>
+                <button onclick="closeCameraOverlay()" class="text-slate-400 hover:text-white text-lg"><i class="fa-solid fa-circle-xmark"></i></button>
+            </div>
+
+            <!-- Simulated/Real camera frame container -->
+            <div class="relative h-64 bg-slate-950 rounded-2xl overflow-hidden border border-slate-800 flex items-center justify-center">
+                <video id="webcamCaptureFeed" autoplay playsinline muted class="absolute inset-0 w-full h-full object-cover opacity-80 hidden"></video>
+                
+                <!-- Bounding targeting grid overlay -->
+                <div class="absolute inset-6 border border-dashed border-emerald-500/40 rounded-xl flex flex-col justify-between items-center pointer-events-none z-10">
+                    <div class="w-full h-0.5 bg-emerald-500/60 scanner-line"></div>
+                    <span class="text-[9px] font-mono-tech bg-slate-900/90 text-emerald-400 px-2.5 py-0.5 rounded uppercase tracking-widest mb-3">On-Device CV Targeting Grid</span>
+                </div>
+
+                <div id="webcamFallbackView" class="absolute inset-0 flex flex-col items-center justify-center p-4 bg-slate-950 text-center">
+                    <i class="fa-solid fa-camera text-slate-700 text-3xl mb-2"></i>
+                    <span class="text-xs text-slate-300 font-bold mb-2">Simulating Snapshot Feed</span>
+                    
+                    <div class="w-full max-w-[240px] space-y-1.5 z-20">
+                        <label class="text-[9px] text-slate-500 font-mono-tech uppercase block">Frame Selection Simulator</label>
+                        <select id="simPresetSelector" class="w-full bg-slate-900 text-xs text-white border border-slate-800 rounded-lg p-2 focus:outline-none focus:border-emerald-500 font-mono-tech">
+                            <option value="compost">Compost Scraps (Organic waste frames)</option>
+                            <option value="bags">Canvas Bag checkout folds (Reusable fibers)</option>
+                            <option value="garden">Urban Sapling planting in dark soil</option>
+                            <option value="energy">Eco Smart Appliance digital grid indicators</option>
+                            <option value="insulate">Attic Seal Foam & Weather Strips</option>
+                            <option value="solar">Solar Charge-Controller display dials</option>
+                            <option value="commute">Electric Locomotive context</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+
+            <div class="space-y-3">
+                <button onclick="executeProofCapture()" class="w-full py-3 bg-emerald-500 hover:bg-emerald-600 text-slate-950 rounded-xl font-bold font-mono-tech text-xs flex items-center justify-center gap-1.5 transition min-h-[48px]">
+                    <i class="fa-solid fa-camera-retro"></i>
+                    <span>EXECUTE FRAME CAPTURE</span>
+                </button>
+                <p class="text-[9px] text-slate-500 text-center">
+                    Frames are downsampled & processed inside temporary mobile RAM. Secure hash commits will be signed on your local Ledger.
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Rename Team / Guild Modal -->
+    <div id="renameTeamModal" class="hidden fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-800 max-w-sm w-full rounded-3xl p-6 space-y-4 animate-toast">
+            <div class="flex justify-between items-center border-b border-slate-800 pb-3">
+                <h3 class="text-xs font-bold text-white uppercase font-mono-tech tracking-wider">Rename Team / Guild</h3>
+                <button onclick="hideRenameTeamModal()" class="text-slate-500 hover:text-white"><i class="fa-solid fa-circle-xmark"></i></button>
+            </div>
+            <div class="space-y-3">
+                <div>
+                    <label class="block text-[9px] text-slate-400 font-mono-tech uppercase mb-1">New Team Identifier Name</label>
+                    <input type="text" id="renameTeamInput" placeholder="Enter new team name..." class="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white font-bold font-mono-tech">
+                </div>
+            </div>
+            <button onclick="submitRenameTeam()" class="w-full py-3 bg-emerald-500 hover:bg-emerald-600 text-slate-950 rounded-xl font-bold font-mono-tech text-xs transition min-h-[48px]">
+                SAVE NEW TEAM NAME
+            </button>
+        </div>
+    </div>
+
+    <!-- Create Custom Community Guild Modal -->
+    <div id="guildCreationModal" class="hidden fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-800 max-w-md w-full rounded-3xl p-6 space-y-4">
+            <div class="flex justify-between items-center border-b border-slate-800 pb-3">
+                <h3 class="text-xs font-bold text-white uppercase font-mono-tech tracking-wider">Deploy Community Guild Node</h3>
+                <button onclick="hideCreateGuildModal()" class="text-slate-500 hover:text-white"><i class="fa-solid fa-circle-xmark"></i></button>
+            </div>
+
+            <div class="space-y-3">
+                <div>
+                    <label class="block text-[9px] text-slate-400 font-mono-tech uppercase mb-1">Community Identifier Name</label>
+                    <input type="text" id="guildFormName" placeholder="e.g. Bangalore Active Commuters" class="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white font-bold">
+                </div>
+                <div>
+                    <label class="block text-[9px] text-slate-400 font-mono-tech uppercase mb-1">Target Carbon Goal (kg CO₂ / Month)</label>
+                    <input type="number" id="guildFormGoal" value="600" class="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white font-mono-tech font-bold">
+                </div>
+                <div>
+                    <label class="block text-[9px] text-slate-400 font-mono-tech uppercase mb-1">Invite Members (Comma Separated Emails)</label>
+                    <textarea id="guildFormEmails" placeholder="friend1@mail.com, node2@delhite.org" rows="2" class="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white font-mono-tech font-bold"></textarea>
+                </div>
+            </div>
+
+            <button onclick="submitCreateGuild()" class="w-full py-3 bg-emerald-500 hover:bg-emerald-600 text-slate-950 rounded-xl font-bold font-mono-tech text-xs transition min-h-[48px]">
+                DEPLOY SECURE LEDGER WINDOW
+            </button>
+        </div>
+    </div>
+
+    <!-- Firebase Modules with specific global fallback options -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, getDoc, setDoc, updateDoc, onSnapshot, collection, getDocs, deleteDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // Fallbacks for standard environmental parameters
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'ecohabit-world-prod';
+        const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : {
+            apiKey: "",
+            authDomain: "ecohabit-demo.firebaseapp.com",
+            projectId: "ecohabit-demo",
+            storageBucket: "ecohabit-demo.appspot.com",
+            messagingSenderId: "1234567890",
+            appId: "1:12345:web:abcdef"
+        };
+
+        let app, db, auth, cloudUser = null;
+        let isCloudAvailable = false;
+
+        try {
+            if (firebaseConfig && firebaseConfig.apiKey) {
+                app = initializeApp(firebaseConfig);
+                db = getFirestore(app);
+                auth = getAuth(app);
+                isCloudAvailable = true;
+                console.log("Firebase initialized successfully for worldwide multi-device ledger sync.");
+            } else {
+                console.warn("Using offline standalone mock ledger (No active __firebase_config detected).");
+            }
+        } catch (e) {
+            console.warn("Stand-alone deployment fallback:", e);
+        }
+
+        // Inline PWA Service Worker Registration using Blob URL
+        if ('serviceWorker' in navigator) {
+            const swCode = `
+                self.addEventListener('install', e => self.skipWaiting());
+                self.addEventListener('activate', e => e.waitUntil(clients.claim()));
+                self.addEventListener('fetch', e => e.respondWith(fetch(e.request).catch(() => new Response('PWA Offline Baseline Ready'))));
+            `;
+            const blob = new Blob([swCode], {type: 'application/javascript'});
+            navigator.serviceWorker.register(URL.createObjectURL(blob))
+                .then(() => console.log('EcoHabit PWA Service Worker Registered Successfully.'))
+                .catch(err => console.warn('Service Worker fallback active:', err));
+        }
+
+        // PWA Install Prompt State Manager
+        let deferredPrompt;
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            deferredPrompt = e;
+            document.getElementById('pwaInstallBanner').classList.remove('hidden');
+        });
+
+        document.getElementById('btnInstallApp').addEventListener('click', () => {
+            if (deferredPrompt) {
+                deferredPrompt.prompt();
+                deferredPrompt.userChoice.then((choiceResult) => {
+                    if (choiceResult.outcome === 'accepted') {
+                        console.log('User accepted the install prompt');
+                    }
+                    deferredPrompt = null;
+                    document.getElementById('pwaInstallBanner').classList.add('hidden');
+                });
+            }
+        });
+
+        window.dismissPwaBanner = function() {
+            document.getElementById('pwaInstallBanner').classList.add('hidden');
+        }
+
+        // Core Web-app Application State
+        const state = {
+            isLoggedIn: false,
+            onboardingStep: 'auth', // 'auth', 'age', 'otp', 'pet', 'dashboard'
+            email: '',
+            age: 26,
+            maxLevelCap: 'None (18+)',
+            level: 1,
+            xp: 25,
+            credits: 250,
+            carbonSaved: 12.4,
+            petName: 'Grooty',
+            petEmoji: '🌱',
+            petDescription: 'Leafy Sprout',
+            transitMode: 'walking',
+            activeSpeed: '4.5 km/h',
+            gridStatus: 'clean',
+            activeTheme: 'forest',
+            currentGuildIndex: 0,
+            
+            // Generated Verification Key
+            generatedOTP: '853209',
+
+            // Set of completed task IDs to ensure tasks absolutely NEVER repeat
+            completedTaskIds: new Set(),
+
+            // Currently active tasks rendering on the screen (Exactly 4 slots)
+            activeTasks: [],
+
+            // Master library pool categorized by difficulty
+            taskLibrary: [
+                // EASY BRACKET (100 - 150 points)
+                {
+                    id: 'easy_unplug',
+                    name: 'Vampire Load Unplug',
+                    desc: 'Detached unused cell chargers, idle monitors, and smart devices from sockets to stop standby draw.',
+                    co2: 1.0,
+                    points: 100,
+                    completed: false,
+                    proofPhoto: null,
+                    emoji: '🔌',
+                    difficulty: 'easy'
+                },
+                {
+                    id: 'easy_lights',
+                    name: 'Smart Ambient Lighting',
+                    desc: 'Switched off overhead utility lamps and set desktop setups to eco dark-mode configurations.',
+                    co2: 1.2,
+                    points: 120,
+                    completed: false,
+                    proofPhoto: null,
+                    emoji: '💡',
+                    difficulty: 'easy'
+                },
+                {
+                    id: 'easy_laundry',
+                    name: 'Cold Water Cycle Washing',
+                    desc: 'Used cold water for washing clothes. Heating water accounts for 90% of active laundry footprint.',
+                    co2: 1.5,
+                    points: 150,
+                    completed: false,
+                    proofPhoto: null,
+                    emoji: '👕',
+                    difficulty: 'easy'
+                },
+                {
+                    id: 'easy_cup',
+                    name: 'Zero-Waste Cup Usage',
+                    desc: 'Sipped hot tea or coffee using a personalized insulated stainless flask instead of paper cups.',
+                    co2: 0.8,
+                    points: 110,
+                    completed: false,
+                    proofPhoto: null,
+                    emoji: '☕',
+                    difficulty: 'easy'
+                },
+
+                // MEDIUM BRACKET (200 - 300 points)
+                {
+                    id: 'medium_compost',
+                    name: 'Organic Waste Composting',
+                    desc: 'Separated food waste (grounds, banana peels, raw veggies) out of trash bags and into compost heaps.',
+                    co2: 2.5,
+                    points: 220,
+                    completed: false,
+                    proofPhoto: null,
+                    emoji: '🥗',
+                    difficulty: 'medium'
+                },
+                {
+                    id: 'medium_bags',
+                    name: 'Reusable Bag Deployment',
+                    desc: 'Ditched plastic checkout films. Scanned reusable organic cotton/canvas totes at local market checkpoints.',
+                    co2: 3.0,
+                    points: 250,
+                    completed: false,
+                    proofPhoto: null,
+                    emoji: '👜',
+                    difficulty: 'medium'
+                },
+                {
+                    id: 'medium_vegan',
+                    name: 'Sustained Meatless Meal',
+                    desc: 'Swapped animal-derived meats for locally grown legume composites and grains.',
+                    co2: 3.2,
+                    points: 280,
+                    completed: false,
+                    proofPhoto: null,
+                    emoji: '🥑',
+                    difficulty: 'medium'
+                },
+
+                // HARD BRACKET (400 - 600 points)
+                {
+                    id: 'hard_garden',
+                    name: 'Urban Gardening Project',
+                    desc: 'Planted a green sapling in dense, dark soil. Registered accurate geographical coordinates for map pins.',
+                    co2: 5.4,
+                    points: 450,
+                    completed: false,
+                    proofPhoto: null,
+                    emoji: '🌳',
+                    difficulty: 'hard'
+                },
+                {
+                    id: 'hard_energy',
+                    name: 'Clean Grid Appliance Sync',
+                    desc: 'Ran high-current dishwasher/washing laundry cycles precisely inside sunny, high-yield green wind energy windows.',
+                    co2: 6.0,
+                    points: 500,
+                    completed: false,
+                    proofPhoto: null,
+                    emoji: '⚡',
+                    difficulty: 'hard'
+                },
+                {
+                    id: 'hard_cycle',
+                    name: 'Mechanical Commute Segment',
+                    desc: 'Ignored motor transports. Tracked 5km+ using clean mechanical pedal rotations or sustained step pacing.',
+                    co2: 4.8,
+                    points: 420,
+                    completed: false,
+                    proofPhoto: null,
+                    emoji: '🚲',
+                    difficulty: 'hard'
+                },
+
+                // EXPERT BRACKET (800 - 1200 points)
+                {
+                    id: 'expert_commute',
+                    name: 'Mass Transit Switch',
+                    desc: 'Switched from a gas commuter car to local electric metro grids. Requires GPS route validation.',
+                    co2: 10.5,
+                    points: 850,
+                    completed: false,
+                    proofPhoto: null,
+                    emoji: '🚇',
+                    difficulty: 'expert'
+                },
+                {
+                    id: 'expert_insulate',
+                    name: 'Thermal Weatherization Seal',
+                    desc: 'Added weather stripping to window cracks and sealed HVAC joints to reduce loss of conditioned home air.',
+                    co2: 12.0,
+                    points: 950,
+                    completed: false,
+                    proofPhoto: null,
+                    emoji: '🏠',
+                    difficulty: 'expert'
+                },
+
+                // LEGENDARY BRACKET (1500 - 2500 points)
+                {
+                    id: 'legendary_solar',
+                    name: 'Solar Inverter Sync Integration',
+                    desc: 'Linked personal residential photovoltaic backup units with our core analytical carbon balance grid API.',
+                    co2: 24.5,
+                    points: 1800,
+                    completed: false,
+                    proofPhoto: null,
+                    emoji: '☀️',
+                    difficulty: 'legendary'
+                },
+                {
+                    id: 'legendary_com_cleanup',
+                    name: 'Joint Neighbourhood Cleanup',
+                    desc: 'Hosted 4-user Bluetooth mesh community trash recovery. Logged physical coordination inside shared bounds.',
+                    co2: 20.0,
+                    points: 1600,
+                    completed: false,
+                    proofPhoto: null,
+                    emoji: '🧼',
+                    difficulty: 'legendary'
+                }
+            ],
+
+            // Active visual skins catalog (Expanded levels/options)
+            themes: [
+                {
+                    id: 'forest',
+                    name: 'Forest Stable (Default)',
+                    cost: 0,
+                    desc: 'Ecosystem baseline sand & green colors',
+                    unlocked: true
+                },
+                {
+                    id: 'cyberpunk',
+                    name: 'Cyber-Punk Eco',
+                    cost: 2000,
+                    desc: 'Neon retro green accents on battery-saving pitch black background',
+                    unlocked: false
+                },
+                {
+                    id: 'solarpunk',
+                    name: 'Solar-Punk Vapor',
+                    cost: 5000,
+                    desc: 'Clean soft-glass aesthetic with floating gold pastel panels',
+                    unlocked: false
+                },
+                {
+                    id: 'deepocean',
+                    name: 'Deep Ocean Minimalist',
+                    cost: 7500,
+                    desc: 'Bioluminescent blues & teals with custom marine endangered pet',
+                    unlocked: false
+                },
+                {
+                    id: 'martian',
+                    name: 'Martian Greenhouse',
+                    cost: 9000,
+                    desc: 'Rusty iron oxidization copper borders and solar panel models',
+                    unlocked: false
+                }
+            ],
+
+            // Community Guild lists (Live synchronized)
+            guilds: [
+                {
+                    id: "default_guild_delhi",
+                    name: "EcoHabit Pioneers",
+                    target: 500,
+                    progress: 182,
+                    members: [
+                        { email: "raj.singh@gmail.com", carbon: 54 },
+                        { email: "ananya.sharma@eco.in", carbon: 82 },
+                        { email: "amit.k@delhite.org", carbon: 46 }
+                    ]
+                }
+            ],
+
+            activePhotoProofTargetId: null
+        };
+
+        // Web Audio Synth setup for premium micro-interactions
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        function playSynthEffect(frequency, type, duration) {
+            try {
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.type = type;
+                osc.frequency.setValueAtTime(frequency, audioCtx.currentTime);
+                gain.gain.setValueAtTime(0.12, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+                osc.start(audioCtx.currentTime);
+                osc.stop(audioCtx.currentTime + duration);
+            } catch(e) {
+                // Audio context block bypass
+            }
+        }
+
+        // Grand scale rewards synth sequence based on difficulty
+        function playDifficultyChord(difficulty) {
+            try {
+                const now = audioCtx.currentTime;
+                const playNote = (freq, delay, dur) => {
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(freq, now + delay);
+                    gain.gain.setValueAtTime(0.15, now + delay);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + delay + dur);
+                    osc.start(now + delay);
+                    osc.stop(now + delay + dur);
+                };
+
+                if (difficulty === 'easy') {
+                    playNote(523.25, 0, 0.2); // C5
+                } else if (difficulty === 'medium') {
+                    playNote(523.25, 0, 0.2); // C5
+                    playNote(659.25, 0.08, 0.25); // E5
+                } else if (difficulty === 'hard') {
+                    playNote(523.25, 0, 0.2); // C5
+                    playNote(659.25, 0.08, 0.25); // E5
+                    playNote(783.99, 0.16, 0.3); // G5
+                } else if (difficulty === 'expert') {
+                    playNote(523.25, 0, 0.25); // C5
+                    playNote(659.25, 0.08, 0.3); // E5
+                    playNote(783.99, 0.16, 0.35); // G5
+                    playNote(987.77, 0.24, 0.4); // B5
+                } else if (difficulty === 'legendary') {
+                    playNote(523.25, 0, 0.3); // C5
+                    playNote(659.25, 0.08, 0.35); // E5
+                    playNote(783.99, 0.16, 0.4); // G5
+                    playNote(987.77, 0.24, 0.45); // B5
+                    playNote(1046.50, 0.32, 0.65); // C6
+                }
+            } catch (e) {
+                // bypass
+            }
+        }
+
+        // Haptic Feedback Simulation (Using native navigator.vibrate if supported)
+        function triggerHapticFeedback(pattern = 10) {
+            if ('vibrate' in navigator) {
+                navigator.vibrate(pattern);
+            }
+        }
+
+        // Global Authentication wrapper following rule constraints
+        async function authenticateGlobalSession() {
+            if (!isCloudAvailable) {
+                const fallbackUid = "standalone-node-" + crypto.randomUUID();
+                document.getElementById('currentUidSignature').innerText = fallbackUid;
+                return fallbackUid;
+            }
+
+            try {
+                // Use token auth if available, otherwise anonymous sign-in (Rule 3 priority)
+                const initialToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
+                let creds;
+                if (initialToken) {
+                    creds = await signInWithCustomToken(auth, initialToken);
+                } else {
+                    creds = await signInAnonymously(auth);
+                }
+                
+                cloudUser = creds.user;
+                const uid = cloudUser.uid;
+                
+                // Display complete raw userId for discoverability
+                document.getElementById('currentUidSignature').innerText = uid;
+                console.log("Global authorization success. Unique Peer Signature:", uid);
+                
+                // Start tracking live communities snapshot
+                listenToLiveGuilds();
+
+                return uid;
+            } catch (err) {
+                console.error("Authentication process error:", err);
+                const fallback = "standalone-node-" + crypto.randomUUID();
+                document.getElementById('currentUidSignature').innerText = fallback;
+                return fallback;
+            }
+        }
+
+        // Rule 1 paths combined with Rule 2 simple collections and error triggers
+        function listenToLiveGuilds() {
+            if (!isCloudAvailable) return;
+
+            const collectionPath = collection(db, 'artifacts', appId, 'public', 'data', 'guilds');
+            onSnapshot(collectionPath, (snapshot) => {
+                const liveList = [];
+                snapshot.forEach((docSnap) => {
+                    liveList.push(docSnap.data());
+                });
+
+                if (liveList.length > 0) {
+                    state.guilds = liveList;
+                    renderCommunityMembers();
+                }
+            }, (error) => {
+                console.warn("Silent failure listening to guilds:", error);
+            });
+        }
+
+        // Write user profile metadata to public synchronized channel
+        async function syncUserProfileToCloud() {
+            if (!isCloudAvailable || !cloudUser) return;
+            try {
+                const userDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'users', cloudUser.uid);
+                await setDoc(userDocRef, {
+                    uid: cloudUser.uid,
+                    email: state.email,
+                    level: state.level,
+                    xp: state.xp,
+                    credits: state.credits,
+                    carbonSaved: state.carbonSaved,
+                    petName: state.petName,
+                    petEmoji: state.petEmoji
+                }, { merge: true });
+                simulateLog(`[Cloud Node Sync] Updated user state on the world ledger.`);
+            } catch (e) {
+                console.warn("Failed syncing profile state:", e);
+            }
+        }
+
+        // Procedural task generator - guarantees an endless supply of non-repeating tasks!
+        function generateProceduralTask() {
+            const difficulties = ['easy', 'medium', 'hard', 'expert', 'legendary'];
+            const chosenDiff = difficulties[Math.floor(Math.random() * difficulties.length)];
+
+            const templates = {
+                easy: [
+                    { name: 'Eco-Mode Appliance Select', desc: 'Enabled Eco energy savings configurations on your [VAR] to minimize utility loop demand.', emoji: '🖥️' },
+                    { name: 'Cold Tap Wash Handshake', desc: 'Sustained a rapid cold tap rinse on [VAR] instead of pulling from water-heaters.', emoji: '🧼' }
+                ],
+                medium: [
+                    { name: 'Paper Shred Reclamation', desc: 'Separated secondary office document wastes of [VAR] into raw compost or organic mulch blocks.', emoji: '📄' },
+                    { name: 'Canvas Bag Carry Sweep', desc: 'Rethought shipping bulk packs of [VAR] without using standard grocery plastics.', emoji: '🎒' }
+                ],
+                hard: [
+                    { name: 'Rooftop Sapling Bed-Setup', desc: 'Engineered a highly compact wooden soil tray for [VAR] directly within rooftop margins.', emoji: '🌻' },
+                    { name: 'Non-Emission Neighborhood Sprint', desc: 'Replaced a routine car fuel trip to [VAR] with an organic walking foot path.', emoji: '🏃' }
+                ],
+                expert: [
+                    { name: 'Window Foam Sealing', desc: 'Taped insulation barriers over frame gaps on your [VAR] to trap optimal climate loops.', emoji: '🪟' },
+                    { name: 'Commuter Hub Metro Boarding', desc: 'Verified public subway transfer tokens for a physical trip to [VAR].', emoji: '🎫' }
+                ],
+                legendary: [
+                    { name: 'Residential PV Charge-Controller Link', desc: 'Routed local battery outputs of [VAR] into the decentralized EcoHabit cloud node.', emoji: '🔋' },
+                    { name: 'Mesh Transit Carpool Alliance', desc: 'Matched GPS track paths of 3 colleagues commuting to [VAR] inside one combined cab.', emoji: '🚗' }
+                ]
+            };
+
+            const variables = [
+                'Living Area', 'Basement Unit', 'Kitchen Counter', 'Balcony Shelf', 'Garage Utility Hub',
+                'Home Entertainment Desk', 'Laundry Dry Machine', 'Bedroom Wardrobe Corners'
+            ];
+
+            const chosenList = templates[chosenDiff];
+            const baseTemplate = chosenList[Math.floor(Math.random() * chosenList.length)];
+            const replacedVar = variables[Math.floor(Math.random() * variables.length)];
+
+            // Random metric calculations depending on difficulty bracket
+            let pts = 100;
+            let co2 = 1.0;
+
+            if (chosenDiff === 'easy') {
+                pts = Math.floor(100 + Math.random() * 51);
+                co2 = parseFloat((0.8 + Math.random() * 0.7).toFixed(1));
+            } else if (chosenDiff === 'medium') {
+                pts = Math.floor(200 + Math.random() * 101);
+                co2 = parseFloat((2.0 + Math.random() * 1.3).toFixed(1));
+            } else if (chosenDiff === 'hard') {
+                pts = Math.floor(400 + Math.random() * 201);
+                co2 = parseFloat((4.0 + Math.random() * 2.1).toFixed(1));
+            } else if (chosenDiff === 'expert') {
+                pts = Math.floor(800 + Math.random() * 401);
+                co2 = parseFloat((8.0 + Math.random() * 4.1).toFixed(1));
+            } else if (chosenDiff === 'legendary') {
+                pts = Math.floor(1500 + Math.random() * 1001);
+                co2 = parseFloat((15.0 + Math.random() * 10.1).toFixed(1));
+            }
+
+            const uniqueId = `procedural_${Date.now()}_${Math.floor(Math.random() * 1000)}`;
+
+            return {
+                id: uniqueId,
+                name: baseTemplate.name.replace('[VAR]', replacedVar),
+                desc: baseTemplate.desc.replace('[VAR]', replacedVar),
+                co2: co2,
+                points: pts,
+                completed: false,
+                proofPhoto: null,
+                emoji: baseTemplate.emoji,
+                difficulty: chosenDiff
+            };
+        }
+
+        // Fill initial active tasks slots (Always present exactly 4 active tasks of varying difficulty)
+        function initActiveTasksQueue() {
+            state.activeTasks = [];
+            
+            // Collect one task from each core pool of our master library
+            const poolEasy = state.taskLibrary.filter(t => t.difficulty === 'easy');
+            const poolMedium = state.taskLibrary.filter(t => t.difficulty === 'medium');
+            const poolHard = state.taskLibrary.filter(t => t.difficulty === 'hard');
+            const poolLegendary = state.taskLibrary.filter(t => t.difficulty === 'legendary');
+
+            state.activeTasks.push(JSON.parse(JSON.stringify(poolEasy[0])));
+            state.activeTasks.push(JSON.parse(JSON.stringify(poolMedium[0])));
+            state.activeTasks.push(JSON.parse(JSON.stringify(poolHard[0])));
+            state.activeTasks.push(JSON.parse(JSON.stringify(poolLegendary[0])));
+        }
+
+        // No browser native alert implementation
+        window.showCustomAlert = function(title, description, iconEmoji, bgClass) {
+            document.getElementById('alertTitle').innerText = title;
+            document.getElementById('alertDescription').innerText = description;
+            const container = document.getElementById('alertIconContainer');
+            container.innerHTML = iconEmoji;
+            container.className = `h-12 w-12 rounded-full mx-auto flex items-center justify-center text-xl ${bgClass}`;
+            document.getElementById('customAlertModal').classList.remove('hidden');
+        };
+
+        window.closeCustomAlert = function() {
+            document.getElementById('customAlertModal').classList.add('hidden');
+        };
+
+        // Window Initializer
+        window.onload = async function() {
+            simulateLog("EcoHabit Platform diagnostic console initialized.");
+            simulateLog("PWA Cache & Manifest triggers generated successfully.");
+            
+            // Execute anonymous/token handshake
+            await authenticateGlobalSession();
+
+            initActiveTasksQueue();
+            renderTasksList();
+            renderThemesStore();
+        };
+
+        // Mobile responsive switch logic
+        window.toggleMobileInterface = function(panel) {
+            playSynthEffect(523.25, 'sine', 0.1);
+            triggerHapticFeedback(15);
+            const appCol = document.getElementById('mobileAppColumn');
+            const devCol = document.getElementById('mobileDevColumn');
+            const mobBtnApp = document.getElementById('mobTabBtnApp');
+            const mobBtnDev = document.getElementById('mobTabBtnDev');
+
+            if (panel === 'app') {
+                appCol.classList.remove('hidden');
+                devCol.classList.add('hidden', 'lg:flex');
+                mobBtnApp.className = "flex-1 py-2.5 rounded-xl font-bold font-mono-tech text-xs bg-emerald-500 text-slate-950 flex items-center justify-center gap-1.5 transition";
+                mobBtnDev.className = "flex-1 py-2.5 rounded-xl font-bold font-mono-tech text-xs bg-slate-800 text-slate-400 hover:text-white flex items-center justify-center gap-1.5 transition";
+            } else {
+                appCol.classList.add('hidden');
+                devCol.classList.remove('hidden', 'lg:flex');
+                mobBtnApp.className = "flex-1 py-2.5 rounded-xl font-bold font-mono-tech text-xs bg-slate-800 text-slate-400 hover:text-white flex items-center justify-center gap-1.5 transition";
+                mobBtnDev.className = "flex-1 py-2.5 rounded-xl font-bold font-mono-tech text-xs bg-emerald-500 text-slate-950 flex items-center justify-center gap-1.5 transition";
+            }
+        };
+
+        window.goToAgeCalibration = function() {
+            const email = document.getElementById('inputEmail').value.trim();
+            const password = document.getElementById('inputPassword').value;
+
+            if (!email || !password) {
+                showCustomAlert(
+                    "Credentials Error",
+                    "A valid secure Node Email & Security Code is required for global compliance validation.",
+                    "🗝️",
+                    "bg-rose-500/20 border border-rose-500/40 text-rose-400"
+                );
+                return;
+            }
+
+            state.email = email;
+            
+            // Swap display visibility
+            document.getElementById('scrAuth').classList.add('hidden');
+            document.getElementById('scrAge').classList.remove('hidden');
+            
+            playSynthEffect(523.25, 'sine', 0.2);
+            triggerHapticFeedback(20);
+            simulateLog(`[Security] Credentials received for verification: ${email}`);
+        };
+
+        window.updateAgeCalibration = function(val) {
+            state.age = parseInt(val);
+            document.getElementById('ageValDisplay').innerText = `${state.age} Years`;
+
+            // Calculate heart rate baseline
+            const computedHR = Math.round(62 + (state.age * 0.38));
+            document.getElementById('calibHeartRate').innerText = `${computedHR} BPM`;
+            document.getElementById('telemetryHr').innerText = computedHR;
+
+            // Enforce COPPA compliance level caps
+            const warningBox = document.getElementById('coppaWarningBox');
+            if (state.age < 13) {
+                state.maxLevelCap = 'Level 5 (COPPA Cap)';
+                warningBox.className = "bg-rose-500/10 border border-rose-500/20 p-3 rounded-xl flex gap-2.5 items-start";
+                warningBox.innerHTML = `
+                    <i class="fa-solid fa-triangle-exclamation text-rose-400 text-sm mt-0.5"></i>
+                    <p class="text-[10px] text-slate-300 leading-normal">
+                        <strong>COPPA Restriction Active:</strong> Users under 13 cannot access communal email guild networks to prevent public tracking. Level progress capped at 5.
+                    </p>
+                `;
+            } else if (state.age >= 13 && state.age < 18) {
+                state.maxLevelCap = 'Level 15 (GDPR Cap)';
+                warningBox.className = "bg-amber-500/10 border border-amber-500/20 p-3 rounded-xl flex gap-2.5 items-start";
+                warningBox.innerHTML = `
+                    <i class="fa-solid fa-circle-info text-amber-400 text-sm mt-0.5"></i>
+                    <p class="text-[10px] text-slate-300 leading-normal">
+                        <strong>GDPR Privacy Protection:</strong> Users under 18 have restricted access levels for building public ledger arrays.
+                    </p>
+                `;
+            } else {
+                state.maxLevelCap = 'None (18+)';
+                warningBox.className = "bg-emerald-500/10 border border-emerald-500/20 p-3 rounded-xl flex gap-2.5 items-start";
+                warningBox.innerHTML = `
+                    <i class="fa-solid fa-shield-check text-emerald-400 text-sm mt-0.5"></i>
+                    <p class="text-[10px] text-slate-300 leading-normal">
+                        <strong>Full Clearance:</strong> Age criteria verified. No levels caps or data transmission barriers are applied to your telemetry ledger.
+                    </p>
+                `;
+            }
+            document.getElementById('calibMaxLevel').innerText = state.maxLevelCap;
+        };
+
+        window.triggerEmailOTP = function() {
+            playSynthEffect(587.33, 'triangle', 0.25);
+            triggerHapticFeedback([10, 50, 10]);
+            
+            // Randomly generate 6-digit OTP passcode
+            state.generatedOTP = Math.floor(100000 + Math.random() * 900000).toString();
+
+            // Transition displays inside onboarding Workspace
+            document.getElementById('scrAge').classList.add('hidden');
+            document.getElementById('scrOtp').classList.remove('hidden');
+
+            // Set code in slide-down toast
+            document.getElementById('toastOtpCode').innerText = state.generatedOTP;
+            
+            // Trigger push toast animation
+            const toast = document.getElementById('simulatedPushToast');
+            toast.classList.remove('hidden');
+            
+            // Force reset animation reflow
+            toast.style.animation = 'none';
+            toast.offsetHeight; /* trigger reflow */
+            toast.style.animation = null; 
+
+            simulateLog(`[SMTP Server] Dispatching OTP JSON payload...`);
+            
+            // Generate visual virtual email box item
+            dispatchSimulatedEmail(
+                "security@ecohabit.org",
+                state.email || "pioneer@earthledger.net",
+                "🔒 EcoHabit OTP - Action Required: Complete Onboarding",
+                `
+                <div class="space-y-2">
+                    <p>Dear Pioneer,</p>
+                    <p>Your on-device node requested activation. Please verify your identity using the cryptographically signed OTP below:</p>
+                    <div class="bg-slate-900 border border-slate-800 p-3 rounded text-center text-lg font-bold font-mono-tech text-amber-400 tracking-wider">
+                        ${state.generatedOTP}
+                    </div>
+                    <p class="text-[10px] text-slate-400 mt-2">This session-sensitive verification key is active for exactly 10 minutes. If you did not trigger this request, please lock your device credentials immediately.</p>
+                    <button onclick="autofillOTPCode('${state.generatedOTP}')" class="mt-2 text-[10px] bg-amber-400 text-slate-950 font-bold px-3 py-1.5 rounded-lg hover:bg-amber-300 transition">AUTO-FILL CODE</button>
+                </div>
+                `
+            );
+        };
+
+        window.autofillFromToast = function() {
+            autofillOTPCode(state.generatedOTP);
+            // Hide toast
+            document.getElementById('simulatedPushToast').classList.add('hidden');
+        };
+
+        window.autofillOTPCode = function(code) {
+            document.getElementById('inputOtp').value = code;
+            playSynthEffect(659.25, 'sine', 0.15);
+            triggerHapticFeedback(15);
+            simulateLog("[Mailbox] Automated autocomplete handshake dispatched.");
+            verifyEmailOTP();
+        };
+
+        window.verifyEmailOTP = function() {
+            const entered = document.getElementById('inputOtp').value.trim();
+            if (entered === state.generatedOTP) {
+                playSynthEffect(880, 'sine', 0.35);
+                triggerHapticFeedback(40);
+                simulateLog("[Database] Secure key validated. Telemetry profiles authorized.");
+                
+                // Show Pet Avatar Selection Screen
+                document.getElementById('scrOtp').classList.add('hidden');
+                document.getElementById('scrPetSetup').classList.remove('hidden');
+            } else {
+                playSynthEffect(220, 'sawtooth', 0.4);
+                triggerHapticFeedback([50, 100, 50]);
+                
+                showCustomAlert(
+                    "Verification Mismatch",
+                    "Passcode mismatched. Please ensure you are viewing the correct code in your Simulated SMTP Mailbox.",
+                    "⚠️",
+                    "bg-rose-500/20 border border-rose-500/40 text-rose-400"
+                );
+                simulateLog("[Security] Failed authentication event: Key mismatch.");
+            }
+        };
+
+        window.bypassOnboarding = function() {
+            state.email = "pioneer@earthledger.net";
+            state.petEmoji = "🌱";
+            state.petName = "Grooty";
+            state.level = 16;
+            state.isLoggedIn = true;
+
+            document.getElementById('petAvatarBadge').innerText = state.petEmoji;
+            document.getElementById('petNameBadge').innerText = state.petName;
+            document.getElementById('userTitleEmail').innerText = "pioneer";
+            document.getElementById('currentLevelBadge').innerText = "16";
+
+            // Update status flags
+            document.getElementById('globalStatusText').innerText = "Telemetry Node Active";
+            document.getElementById('globalStatusLed').className = "h-3 w-3 rounded-full bg-emerald-500";
+
+            // Open dashboard interface directly
+            document.getElementById('scrAuth').classList.add('hidden');
+            document.getElementById('scrAge').classList.add('hidden');
+            document.getElementById('scrOtp').classList.add('hidden');
+            document.getElementById('scrPetSetup').classList.add('hidden');
+            document.getElementById('mainDashboard').classList.remove('hidden');
+
+            unlockCommunityGuildWorkspace();
+            playSynthEffect(880, 'sine', 0.2);
+            triggerHapticFeedback(25);
+            simulateLog("[System] Onboarding bypassed using Direct Developer Bypass Mode.");
+            
+            syncUserProfileToCloud();
+        };
+
+        window.selectPetBase = function(emoji, name) {
+            playSynthEffect(440, 'triangle', 0.1);
+            triggerHapticFeedback(10);
+            state.petEmoji = emoji;
+            state.petDescription = name;
+
+            // Highlight chosen item
+            document.getElementById('btnPet-1').className = "border border-slate-800 bg-slate-900 p-2.5 rounded-xl flex flex-col items-center gap-1 min-h-[70px]";
+            document.getElementById('btnPet-2').className = "border border-slate-800 bg-slate-900 p-2.5 rounded-xl flex flex-col items-center gap-1 min-h-[70px]";
+            document.getElementById('btnPet-3').className = "border border-slate-800 bg-slate-900 p-2.5 rounded-xl flex flex-col items-center gap-1 min-h-[70px]";
+
+            if (emoji === '🌱') document.getElementById('btnPet-1').className = "border-2 border-emerald-500 bg-slate-900 p-2.5 rounded-xl flex flex-col items-center gap-1 min-h-[70px]";
+            if (emoji === '🥚') document.getElementById('btnPet-2').className = "border-2 border-emerald-500 bg-slate-900 p-2.5 rounded-xl flex flex-col items-center gap-1 min-h-[70px]";
+            if (emoji === '🐾') document.getElementById('btnPet-3').className = "border-2 border-emerald-500 bg-slate-900 p-2.5 rounded-xl flex flex-col items-center gap-1 min-h-[70px]";
+        };
+
+        window.completeOnboarding = function() {
+            const inputName = document.getElementById('inputPetName').value.trim();
+            if (inputName) {
+                state.petName = inputName;
+            }
+
+            // Sync Main App elements
+            state.isLoggedIn = true;
+            document.getElementById('petAvatarBadge').innerText = state.petEmoji;
+            document.getElementById('petNameBadge').innerText = state.petName;
+            document.getElementById('userTitleEmail').innerText = state.email.split('@')[0];
+
+            // Update top overall platform state flags
+            document.getElementById('globalStatusText').innerText = "Telemetry Node Active";
+            document.getElementById('globalStatusLed').className = "h-3 w-3 rounded-full bg-emerald-500";
+
+            // Open dashboard interface!
+            document.getElementById('scrPetSetup').classList.add('hidden');
+            document.getElementById('mainDashboard').classList.remove('hidden');
+
+            playSynthEffect(523.25, 'triangle', 0.2);
+            triggerHapticFeedback(30);
+            setTimeout(() => playSynthEffect(659.25, 'sine', 0.15), 100);
+            setTimeout(() => playSynthEffect(783.99, 'sine', 0.25), 200);
+
+            simulateLog("[System] Ecosystem main panel successfully deployed.");
+            
+            syncUserProfileToCloud();
+        };
+
+        // Render the active task grid (Always exactly 4 items shown on the screen)
+        window.renderTasksList = function() {
+            const container = document.getElementById('taskListContainer');
+            container.innerHTML = '';
+
+            state.activeTasks.forEach((task, index) => {
+                const card = document.createElement('div');
+                card.className = `p-4 rounded-2xl border transition-all task-appear ${
+                    task.completed 
+                        ? 'bg-slate-900/90 border-emerald-500/40 text-slate-100' 
+                        : 'bg-slate-900/40 border-slate-800 text-slate-300 hover:border-slate-700'
+                }`;
+
+                // Design specific difficulty color badges
+                let badgeClass = 'bg-slate-950 border-slate-800 text-slate-400';
+                if (task.difficulty === 'easy') badgeClass = 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400';
+                else if (task.difficulty === 'medium') badgeClass = 'bg-cyan-500/10 border-cyan-500/30 text-cyan-400';
+                else if (task.difficulty === 'hard') badgeClass = 'bg-indigo-500/10 border-indigo-500/30 text-indigo-400';
+                else if (task.difficulty === 'expert') badgeClass = 'bg-orange-500/10 border-orange-500/30 text-orange-400';
+                else if (task.difficulty === 'legendary') badgeClass = 'bg-rose-500/10 border-rose-500/30 text-rose-400';
+
+                let proofAreaHTML = '';
+                if (task.proofPhoto) {
+                    proofAreaHTML = `
+                        <div class="mt-3 flex items-center gap-2 bg-slate-950 p-2 rounded-xl border border-emerald-500/30">
+                            <div class="h-10 w-10 rounded overflow-hidden bg-slate-900 flex items-center justify-center flex-shrink-0 border border-slate-800">
+                                <span class="text-xl">${task.proofPhoto}</span>
+                            </div>
+                            <div class="min-w-0 flex-1">
+                                <span class="block text-[8px] font-mono-tech text-emerald-400 uppercase font-bold tracking-widest">Crypto Match Signed</span>
+                                <span class="block text-[9px] text-slate-500 truncate">SHA256 local verification</span>
+                            </div>
+                        </div>
+                    `;
+                } else {
+                    proofAreaHTML = `
+                        <button onclick="openCaptureOverlay('${task.id}')" class="mt-3 w-full text-[9px] font-bold font-mono-tech py-2 bg-slate-950 hover:bg-slate-900 text-slate-300 rounded-lg border border-slate-800 flex items-center justify-center gap-1.5 transition min-h-[36px]">
+                            <i class="fa-solid fa-camera text-slate-500"></i>
+                            <span>SUBMIT CAMERA PROOF</span>
+                        </button>
+                    `;
+                }
+
+                card.innerHTML = `
+                    <div class="flex items-start justify-between gap-3">
+                        <div class="flex items-start gap-2.5 min-w-0">
+                            <div class="h-10 w-10 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-center text-xl flex-shrink-0">
+                                ${task.emoji}
+                            </div>
+                            <div class="min-w-0">
+                                <div class="flex items-center gap-1.5 flex-wrap">
+                                    <h4 class="text-xs font-bold text-white leading-snug truncate max-w-[140px]">${task.name}</h4>
+                                    <span class="text-[7px] font-bold px-1.5 py-0.5 rounded border ${badgeClass} uppercase font-mono-tech">${task.difficulty}</span>
+                                </div>
+                                <p class="text-[9px] text-slate-400 leading-normal mt-1 block break-words">${task.desc}</p>
+                            </div>
+                        </div>
+                        <div class="text-right flex-shrink-0 font-mono-tech">
+                            <span class="block text-xs font-bold text-emerald-400">-${task.co2} kg</span>
+                            <span class="block text-[8px] text-slate-500 mt-0.5">+${task.points} Cr</span>
+                        </div>
+                    </div>
+
+                    <div class="mt-3 pt-3 border-t border-slate-800/60 flex flex-col justify-between gap-2">
+                        <div class="flex items-center gap-2">
+                            <input type="checkbox" id="chk-${task.id}" ${task.completed ? 'checked' : ''} onchange="toggleTaskStatus('${task.id}', this.checked, ${index})" class="w-4 h-4 rounded accent-emerald-500 bg-slate-950 border-slate-800 cursor-pointer">
+                            <label for="chk-${task.id}" class="text-[9px] font-bold uppercase tracking-widest cursor-pointer ${task.completed ? 'text-emerald-400 animate-pulse' : 'text-slate-500'}">
+                                ${task.completed ? 'Auto-Replacing Task...' : 'Mark Completed'}
+                            </label>
+                        </div>
+                        ${proofAreaHTML}
+                    </div>
+                `;
+                container.appendChild(card);
+            });
+        };
+
+        window.toggleTaskStatus = function(taskId, isChecked, renderIndex) {
+            const task = state.activeTasks.find(t => t.id === taskId);
+            if (!task) return;
+
+            task.completed = isChecked;
+
+            if (isChecked) {
+                // Apply scales of audio chord progressions to reward size
+                playDifficultyChord(task.difficulty);
+                triggerHapticFeedback(20);
+
+                // Add metrics
+                state.credits += task.points;
+                state.xp += Math.round(task.points * 0.08);
+                state.carbonSaved += task.co2;
+                
+                // Add to our completed list to block duplicates
+                state.completedTaskIds.add(task.id);
+                
+                simulateLog(`[Ledger Log] Task completed: "${task.name}" [${task.difficulty.toUpperCase()}]. Awarded +${task.points} Credits.`);
+                updateGlobalDashboardMetrics();
+                checkEcosystemLevelProgress();
+
+                // Trigger animated queue replacement after a tiny buffer
+                setTimeout(() => {
+                    replaceCompletedTask(renderIndex, task.difficulty);
+                }, 900);
+            }
+        };
+
+        // Replaces completed task slot index with a completely fresh, non-repeating item
+        window.replaceCompletedTask = function(slotIndex, previousDifficulty) {
+            // Find a task in our pre-defined library that has NEVER been completed, of similar difficulty
+            let nextTask = null;
+            
+            // Filter pool of static tasks of similar difficulty that aren't completed
+            const eligiblePool = state.taskLibrary.filter(t => 
+                !state.completedTaskIds.has(t.id) && 
+                !state.activeTasks.some(at => at.id === t.id)
+            );
+
+            if (eligiblePool.length > 0) {
+                // Pick one matching the same difficulty if possible, otherwise grab any from the pool
+                const sameDiffPool = eligiblePool.filter(t => t.difficulty === previousDifficulty);
+                if (sameDiffPool.length > 0) {
+                    nextTask = JSON.parse(JSON.stringify(sameDiffPool[0]));
+                } else {
+                    nextTask = JSON.parse(JSON.stringify(eligiblePool[0]));
+                }
+            } else {
+                // Pre-defined static library fully completed! Procedural generator takes over infinitely.
+                nextTask = generateProceduralTask();
+                simulateLog(`[Infinite Engine] Predefined tasks pool depleted. Procedurally synthesizing unique task...`);
+            }
+
+            // Splice the replacement task into our exact active queue spot
+            state.activeTasks[slotIndex] = nextTask;
+            renderTasksList();
+        };
+
+        window.openCaptureOverlay = function(taskId) {
+            playSynthEffect(600, 'sine', 0.1);
+            triggerHapticFeedback(15);
+            state.activePhotoProofTargetId = taskId;
+            
+            const task = state.activeTasks.find(t => t.id === taskId);
+            if (!task) return;
+
+            document.getElementById('proofTargetName').innerText = `Target Object: ${task.name}`;
+            
+            // Show Overlay
+            const overlay = document.getElementById('cameraCaptureOverlay');
+            overlay.classList.remove('hidden');
+
+            // Attempt browser media access
+            const video = document.getElementById('webcamCaptureFeed');
+            const fallback = document.getElementById('webcamFallbackView');
+
+            navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } })
+                .then(stream => {
+                    video.srcObject = stream;
+                    video.classList.remove('hidden');
+                    fallback.classList.add('hidden');
+                    simulateLog("[Hardware] Secure camera pipeline open & active.");
+                })
+                .catch(() => {
+                    video.classList.add('hidden');
+                    fallback.classList.remove('hidden');
+                    simulateLog("[Hardware] Fallback simulation active.");
+                });
+        };
+
+        window.closeCameraOverlay = function() {
+            document.getElementById('cameraCaptureOverlay').classList.add('hidden');
+            const video = document.getElementById('webcamCaptureFeed');
+            if (video.srcObject) {
+                video.srcObject.getTracks().forEach(t => t.stop());
+                video.srcObject = null;
+            }
+        };
+
+        window.executeProofCapture = function() {
+            const taskId = state.activePhotoProofTargetId;
+            const taskIndex = state.activeTasks.findIndex(t => t.id === taskId);
+            if (taskIndex === -1) return;
+            const task = state.activeTasks[taskIndex];
+
+            // Trigger visual progress on Diagnostic card
+            document.getElementById('diagTarget').innerText = `Processing Frame: ${task.name}`;
+            document.getElementById('diagForbidden').innerText = "Scanning wrappers...";
+            document.getElementById('diagGps').innerText = "Calibrating context location...";
+            document.getElementById('diagVerifyVerdict').innerText = "DOWN-SAMPLING LIVE BUFFER...";
+            document.getElementById('diagVerifyVerdict').className = "text-[9px] font-mono-tech font-bold bg-amber-500/20 text-amber-400 px-2 py-0.5 rounded animate-pulse";
+
+            let cycle = 0;
+            const interval = setInterval(() => {
+                cycle += 25;
+                document.getElementById('diagTargetProgress').style.width = `${cycle}%`;
+
+                if (cycle >= 100) {
+                    clearInterval(interval);
+
+                    const confidenceScore = (87 + Math.random() * 12.5).toFixed(2);
+                    const coordinatesStr = `Grid GPS: [28.6139° N, 77.2090° E] Delhi NCR`;
+
+                    document.getElementById('diagForbidden').innerText = "Forbidden Items Scan: ABSENT (CLEARED)";
+                    document.getElementById('diagGps').innerText = coordinatesStr;
+                    document.getElementById('diagVerifyVerdict').innerText = `SUCCESS: MATCH ${confidenceScore}%`;
+                    document.getElementById('diagVerifyVerdict').className = "text-[9px] font-mono-tech font-bold bg-emerald-500/20 text-emerald-400 px-2 py-0.5 rounded";
+
+                    // Determine mock emoji visual matching selected category
+                    let photoEmojiValue = '🌿';
+                    const simPreset = document.getElementById('simPresetSelector').value;
+                    if (simPreset === 'compost') photoEmojiValue = '🥗';
+                    else if (simPreset === 'bags') photoEmojiValue = '👜';
+                    else if (simPreset === 'garden') photoEmojiValue = '🌳';
+                    else if (simPreset === 'energy') photoEmojiValue = '⚡';
+                    else if (simPreset === 'insulate') photoEmojiValue = '🏠';
+                    else if (simPreset === 'solar') photoEmojiValue = '☀️';
+                    else if (simPreset === 'commute') photoEmojiValue = '🚇';
+
+                    task.proofPhoto = photoEmojiValue;
+
+                    if (!task.completed) {
+                        task.completed = true;
+                        
+                        // Scale audio rewards
+                        playDifficultyChord(task.difficulty);
+                        triggerHapticFeedback([20, 60]);
+
+                        state.credits += task.points;
+                        state.xp += Math.round(task.points * 0.12); // Extra bonus XP for using hardware proof!
+                        state.carbonSaved += task.co2;
+                        state.completedTaskIds.add(task.id);
+                    }
+
+                    const hexHash = Array.from({length: 16}, () => Math.floor(Math.random()*16).toString(16)).join('').toUpperCase();
+                    simulateLog(`[Immutable Ledger Block] New verification block signed. hash -> SHA256[${hexHash}]`);
+                    simulateLog(` -> Confidence Match verified by Local AI model: ${confidenceScore}%`);
+
+                    closeCameraOverlay();
+                    updateGlobalDashboardMetrics();
+                    checkEcosystemLevelProgress();
+
+                    // Replace task after dynamic delay
+                    setTimeout(() => {
+                        replaceCompletedTask(taskIndex, task.difficulty);
+                    }, 1200);
+                }
+            }, 300);
+        };
+
+        window.checkEcosystemLevelProgress = function() {
+            if (state.xp >= 100) {
+                state.xp -= 100;
+                state.level += 1;
+                playSynthEffect(987.77, 'sawtooth', 0.45);
+                triggerHapticFeedback([40, 80, 120]);
+
+                document.getElementById('currentLevelBadge').innerText = state.level;
+                
+                const rankBadge = document.getElementById('userProgressionRank');
+                if (state.level >= 51) {
+                    rankBadge.innerText = "PLANETARY ARCHITECT";
+                    rankBadge.className = "text-[8px] font-black tracking-widest bg-violet-500/20 border border-violet-500/40 text-violet-400 px-2 py-0.5 rounded-full";
+                    unlockCommunityGuildWorkspace();
+                } else if (state.level >= 31) {
+                    rankBadge.innerText = "SEQUOIA PRIME";
+                    rankBadge.className = "text-[8px] font-black tracking-widest bg-cyan-500/20 border border-cyan-500/40 text-cyan-400 px-2 py-0.5 rounded-full";
+                    unlockCommunityGuildWorkspace();
+                } else if (state.level >= 16) {
+                    rankBadge.innerText = "APEX GUARDIAN";
+                    rankBadge.className = "text-[8px] font-black tracking-widest bg-amber-500/20 border border-amber-500/40 text-amber-400 px-2 py-0.5 rounded-full";
+                    unlockCommunityGuildWorkspace();
+                } else if (state.level >= 6) {
+                    rankBadge.innerText = "SAPLING NODE";
+                    rankBadge.className = "text-[8px] font-black tracking-widest bg-emerald-500/20 border border-emerald-500/40 text-emerald-400 px-2 py-0.5 rounded-full";
+                    unlockCommunityGuildWorkspace();
+                } else {
+                    rankBadge.innerText = "SPROUT NODE";
+                    rankBadge.className = "text-[8px] font-black tracking-widest bg-emerald-500/20 border border-emerald-500/40 text-emerald-400 px-2 py-0.5 rounded-full";
+                }
+
+                simulateLog(`[Progression] Upgrade event! Active Ecosystem level increased to: ${state.level}`);
+            }
+
+            document.getElementById('xpProgressBar').style.width = `${state.xp}%`;
+            document.getElementById('xpTextDisplay').innerText = `${state.xp} / 100 XP`;
+
+            const txtLocks = document.getElementsByClassName('curLevelTxt');
+            for (let item of txtLocks) {
+                item.innerText = state.level;
+            }
+
+            syncUserProfileToCloud();
+        };
+
+        window.cheatUpgradeLevel = function() {
+            state.level = 16;
+            state.xp = 0;
+            checkEcosystemLevelProgress();
+            unlockCommunityGuildWorkspace();
+        };
+
+        window.unlockCommunityGuildWorkspace = function() {
+            const lockedState = document.getElementById('guildLockedState');
+            if (lockedState) lockedState.classList.add('hidden');
+            
+            const interfaceState = document.getElementById('guildInterface');
+            if (interfaceState) interfaceState.classList.remove('hidden');
+            
+            renderCommunityMembers();
+        };
+
+        window.detectEmailNode = function(email) {
+            const badge = document.getElementById('nodeDetectionBadge');
+            const cleanEmail = email.trim().toLowerCase();
+
+            if (!cleanEmail) {
+                badge.className = "text-[9px] font-mono-tech text-slate-500 flex items-center gap-1.5 px-1";
+                badge.innerHTML = `<i class="fa-solid fa-circle-nodes"></i> Waiting for input detection...`;
+                return;
+            }
+
+            // Simple pattern matching rules to simulate database auto-detection
+            const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+            if (!emailRegex.test(cleanEmail)) {
+                badge.className = "text-[9px] font-mono-tech text-rose-400 flex items-center gap-1.5 px-1";
+                badge.innerHTML = `<i class="fa-solid fa-triangle-exclamation"></i> Invalid email signature pattern`;
+                return;
+            }
+
+            // Detect if the target node is already registered inside EcoHabit networks
+            const isRegisteredNode = cleanEmail.endsWith('.net') || 
+                                     cleanEmail.endsWith('.org') || 
+                                     cleanEmail.endsWith('.in') || 
+                                     cleanEmail.includes('pioneer') || 
+                                     cleanEmail.includes('raj') || 
+                                     cleanEmail.includes('ananya');
+
+            if (isRegisteredNode) {
+                badge.className = "text-[9px] font-mono-tech text-emerald-400 flex items-center gap-1.5 px-1";
+                badge.innerHTML = `<i class="fa-solid fa-cloud-bolt animate-bounce"></i> 🟢 Registered Eco-Node Found! Instant Peer-Sync available.`;
+            } else {
+                badge.className = "text-[9px] font-mono-tech text-cyan-400 flex items-center gap-1.5 px-1";
+                badge.innerHTML = `<i class="fa-solid fa-paper-plane animate-pulse"></i> 🔵 External Node. Invitation will include unique Referral Code [XYZ${Math.floor(100+Math.random()*899)}].`;
+            }
+        };
+
+        window.showRenameTeamModal = function() {
+            playSynthEffect(500, 'sine', 0.1);
+            triggerHapticFeedback(15);
+            const currentGuild = state.guilds[state.currentGuildIndex];
+            document.getElementById('renameTeamInput').value = currentGuild.name;
+            document.getElementById('renameTeamModal').classList.remove('hidden');
+        };
+
+        window.hideRenameTeamModal = function() {
+            document.getElementById('renameTeamModal').classList.add('hidden');
+        };
+
+        window.submitRenameTeam = async function() {
+            const newName = document.getElementById('renameTeamInput').value.trim();
+            if (!newName) {
+                showCustomAlert(
+                    "Validation Error", 
+                    "Team identifier cannot be left blank.", 
+                    "⚠️", 
+                    "bg-rose-500/20 border border-rose-500/40 text-rose-400"
+                );
+                return;
+            }
+
+            const currentGuild = state.guilds[state.currentGuildIndex];
+            currentGuild.name = newName;
+            document.getElementById('guildNameTitle').innerText = newName;
+
+            // Commit change to live database ledger if enabled
+            if (isCloudAvailable) {
+                try {
+                    const guildId = currentGuild.id || "default_guild_delhi";
+                    const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'guilds', guildId);
+                    await setDoc(docRef, currentGuild, { merge: true });
+                } catch (e) {
+                    console.warn("Cloud sync warning during rename:", e);
+                }
+            }
+
+            hideRenameTeamModal();
+            playSynthEffect(600, 'triangle', 0.2);
+            triggerHapticFeedback(15);
+            simulateLog(`[Ecosystem Engine] Team identifier changed successfully to: ${newName}`);
+        };
+
+        window.addMemberToActiveGuild = async function() {
+            const inputElement = document.getElementById('guildInviteInput');
+            const email = inputElement.value.trim();
+
+            if (!email) {
+                simulateLog("[Community Warning] Email input is currently empty.");
+                return;
+            }
+
+            const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+            if (!emailRegex.test(email)) {
+                simulateLog("[Community Warning] Access denied. Invalid email target signature.");
+                return;
+            }
+
+            const currentGuild = state.guilds[state.currentGuildIndex];
+
+            // Prevent duplicate entries
+            const duplicate = currentGuild.members.find(m => m.email.toLowerCase() === email.toLowerCase());
+            if (duplicate) {
+                simulateLog(`[Community Error] Node ${email} is already verified in this guild ledger.`);
+                inputElement.value = '';
+                detectEmailNode('');
+                return;
+            }
+
+            playSynthEffect(600, 'triangle', 0.2);
+            triggerHapticFeedback(15);
+
+            const isRegisteredNode = email.endsWith('.net') || 
+                                     email.endsWith('.org') || 
+                                     email.endsWith('.in') || 
+                                     email.includes('pioneer') || 
+                                     email.includes('raj') || 
+                                     email.includes('ananya');
+
+            const simulatedCarbonSave = Math.floor(15 + Math.random() * 80);
+
+            const newMemberObj = { email: email, carbon: simulatedCarbonSave };
+            currentGuild.members.push(newMemberObj);
+
+            // Write live synchronized update to cloud database document
+            if (isCloudAvailable) {
+                try {
+                    const guildId = currentGuild.id || "default_guild_delhi";
+                    const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'guilds', guildId);
+                    await setDoc(docRef, currentGuild, { merge: true });
+                } catch (e) {
+                    console.warn("Failed saving guild update to cloud:", e);
+                }
+            }
+
+            renderCommunityMembers();
+
+            inputElement.value = '';
+            detectEmailNode('');
+
+            if (isRegisteredNode) {
+                simulateLog(`[Ecosystem Core] Auto-detected registered peer account. Synchronizing direct ledger link for ${email}...`);
+                dispatchSimulatedEmail(
+                    state.email || 'pioneer@earthledger.net',
+                    email,
+                    `✨ Instant Guild Synchronization: Added to "${currentGuild.name}"`,
+                    `
+                    <div class="space-y-2">
+                        <p>Hi Peer,</p>
+                        <p>Your existing active EcoHabit node has been linked to the <strong>"${currentGuild.name}"</strong> collective carbon ledger.</p>
+                        <p>Your verified contribution of <strong>${simulatedCarbonSave} kg CO₂</strong> has been merged into the group progress.</p>
+                        <p class="text-[9px] text-emerald-400 font-mono-tech">No action required. Your hardware telemetry logs are syncing.</p>
+                    </div>
+                    `
+                );
+            } else {
+                const inviteCode = `XYZ${Math.floor(100 + Math.random() * 899)}`;
+                simulateLog(`[Ecosystem Core] External target detected. Dispatching invitation with referral token ${inviteCode}...`);
+                dispatchSimulatedEmail(
+                    state.email || 'pioneer@earthledger.net',
+                    email,
+                    `🌱 Joint Invite: Help reduce carbon footprints in "${currentGuild.name}"`,
+                    `
+                    <div class="space-y-2">
+                        <p>Hello Earth Advocate,</p>
+                        <p>Your friend <strong>${state.email || 'pioneer@earthledger.net'}</strong> has invited you to join their invite-only community: <strong>"${currentGuild.name}"</strong>.</p>
+                        <p>They are collectively trying to save <strong>${currentGuild.target} kg of CO₂</strong> this month using dynamic smartphone telemetry.</p>
+                        <div class="bg-slate-900 border border-slate-800 p-2 text-center rounded">
+                            <span class="text-[10px] text-slate-555 block font-mono-tech uppercase">Referral Activation Code</span>
+                            <span class="text-emerald-400 font-bold font-mono-tech text-base tracking-wider">${inviteCode}</span>
+                        </div>
+                        <p class="text-[9px] text-slate-555 mt-1">To link your telemetry and claim active startup credits, download EcoHabit and input this security code on your onboarding dashboard.</p>
+                    </div>
+                    `
+                );
+            }
+
+            const hexHash = Array.from({length: 16}, () => Math.floor(Math.random()*16).toString(16)).join('').toUpperCase();
+            simulateLog(`[Immutable Ledger] Committing block signature... SHA256[${hexHash}]`);
+        };
+
+        window.renderCommunityMembers = function() {
+            const currentGuild = state.guilds[state.currentGuildIndex];
+            const container = document.getElementById('guildMembersList');
+            container.innerHTML = '';
+
+            let totalCombinedCarbon = 0;
+
+            currentGuild.members.forEach(member => {
+                totalCombinedCarbon += member.carbon;
+                const element = document.createElement('div');
+                element.className = "bg-slate-950 p-2.5 border border-slate-850/80 hover:border-slate-800 rounded-xl flex justify-between items-center text-[10px] font-mono-tech transition-all";
+                element.innerHTML = `
+                    <div class="flex items-center gap-2">
+                        <div class="h-5 w-5 bg-emerald-500/10 rounded-md border border-emerald-500/20 flex items-center justify-center text-[10px] text-emerald-400 font-black">
+                            ${member.email.charAt(0).toUpperCase()}
+                        </div>
+                        <span class="text-slate-300 truncate max-w-[170px] md:max-w-[210px]">${member.email}</span>
+                    </div>
+                    <span class="text-emerald-400 font-bold bg-emerald-500/5 px-2 py-0.5 rounded border border-emerald-500/10">${member.carbon} kg verified</span>
+                `;
+                container.appendChild(element);
+            });
+
+            currentGuild.progress = totalCombinedCarbon;
+            if (currentGuild.progress > currentGuild.target) {
+                currentGuild.progress = currentGuild.target;
+            }
+
+            const percentage = (currentGuild.progress / currentGuild.target) * 100;
+            document.getElementById('guildLedgerSummaryText').innerText = `${currentGuild.progress} kg / ${currentGuild.target} kg CO₂ Saved`;
+            document.getElementById('guildLedgerProgressBar').style.width = `${percentage}%`;
+        };
+
+        window.showCreateGuildModal = function() {
+            playSynthEffect(500, 'sine', 0.1);
+            triggerHapticFeedback(15);
+            document.getElementById('guildCreationModal').classList.remove('hidden');
+        };
+
+        window.hideCreateGuildModal = function() {
+            document.getElementById('guildCreationModal').classList.add('hidden');
+        };
+
+        window.submitCreateGuild = async function() {
+            const name = document.getElementById('guildFormName').value.trim();
+            const goal = parseInt(document.getElementById('guildFormGoal').value);
+            const emailsText = document.getElementById('guildFormEmails').value.trim();
+
+            if (!name || isNaN(goal)) {
+                showCustomAlert(
+                    "Creation Blocked",
+                    "Please provide valid alphanumeric community titles and carbon reduction goals.",
+                    "📑",
+                    "bg-rose-500/20 border border-rose-500/40 text-rose-400"
+                );
+                return;
+            }
+
+            const pendingEmailsList = emailsText.split(',').map(e => e.trim()).filter(e => e !== '');
+            const newGuildNodeId = "guild_" + Date.now();
+            const newGuildNode = {
+                id: newGuildNodeId,
+                name: name,
+                target: goal,
+                progress: 0,
+                members: [
+                    { email: state.email || 'pioneer@earthledger.net', carbon: 0 }
+                ]
+            };
+
+            pendingEmailsList.forEach(mailAddress => {
+                newGuildNode.members.push({ email: mailAddress, carbon: 0 });
+                
+                dispatchSimulatedEmail(
+                    state.email || 'pioneer@earthledger.net',
+                    mailAddress,
+                    `👋 Help Save the Planet! Joint Invite to Guild: "${name}"`,
+                    `
+                    <div class="space-y-2">
+                        <p>Hi there,</p>
+                        <p>Your friend <strong>${state.email || 'pioneer@earthledger.net'}</strong> is using **EcoHabit** to reduce their carbon footprint, and has invited you to join the new community guild node: <strong>"${name}"</strong>.</p>
+                        <p>Together, they want to save <strong>${goal}kg of CO₂</strong> this month using dynamic smartphone telemetry tracking.</p>
+                        <div class="bg-slate-900 border border-slate-800 p-2.5 rounded text-xs text-center">
+                            Use custom integration referral code: <span class="font-bold text-emerald-400 font-mono-tech">XYZ${Math.floor(100+Math.random()*899)}</span> to synchronize automatically.
+                        </div>
+                    </div>
+                    `
+                );
+            });
+
+            state.guilds.push(newGuildNode);
+            state.currentGuildIndex = state.guilds.length - 1;
+
+            // Commit to cloud
+            if (isCloudAvailable) {
+                try {
+                    const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'guilds', newGuildNodeId);
+                    await setDoc(docRef, newGuildNode);
+                } catch (e) {
+                    console.warn("Failed creating guild on database:", e);
+                }
+            }
+
+            document.getElementById('guildNameTitle').innerText = name;
+            document.getElementById('guildTargetGoal').innerText = `Save ${goal} kg CO₂`;
+            document.getElementById('guildLedgerSummaryText').innerText = `0 kg / ${goal} kg CO₂ Saved`;
+            document.getElementById('guildLedgerProgressBar').style.width = '0%';
+
+            renderCommunityMembers();
+            hideCreateGuildModal();
+            playSynthEffect(523.25, 'triangle', 0.4);
+            triggerHapticFeedback(40);
+            simulateLog(`[Ecosystem Engine] Successfully launched community ledger: ${name}`);
+        };
+
+        window.triggerJointWitnessTask = async function(type) {
+            playSynthEffect(700, 'sine', 0.25);
+            triggerHapticFeedback([20, 40]);
+            const currentGuild = state.guilds[state.currentGuildIndex];
+
+            if (type === 'cleanup') {
+                currentGuild.progress += 80;
+                state.credits += 500;
+                simulateLog(`[Mesh Network Verification] Shared Bluetooth session active.`);
+                simulateLog(` -> User A, B, C, D confirmed physically adjacent at precise GPS bounds.`);
+                simulateLog(` -> Group contribution: +80kg CO₂ registered in collective ledger.`);
+            } else if (type === 'carpool') {
+                currentGuild.progress += 45;
+                state.credits += 300;
+                simulateLog(`[Carpool Selfie Sync] GPS overlaps validated for 3 member accounts simultaneously.`);
+                simulateLog(` -> Speed and transit tracks matched perfectly.`);
+                simulateLog(` -> Group contribution: +45kg CO₂ registered in collective ledger.`);
+            }
+
+            if (currentGuild.progress > currentGuild.target) {
+                currentGuild.progress = currentGuild.target;
+            }
+
+            const percentage = (currentGuild.progress / currentGuild.target) * 100;
+            document.getElementById('guildLedgerSummaryText').innerText = `${currentGuild.progress} kg / ${currentGuild.target} kg CO₂ Saved`;
+            document.getElementById('guildLedgerProgressBar').style.width = `${percentage}%`;
+
+            // Sync update
+            if (isCloudAvailable) {
+                try {
+                    const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'guilds', currentGuild.id || "default_guild_delhi");
+                    await setDoc(docRef, currentGuild, { merge: true });
+                } catch (e) {
+                    console.warn("Cloud sync error on task completion:", e);
+                }
+            }
+
+            updateGlobalDashboardMetrics();
+            checkEcosystemLevelProgress();
+        };
+
+        window.switchTab = function(tabId) {
+            playSynthEffect(440, 'sine', 0.05);
+            triggerHapticFeedback(5);
+            state.activeTab = tabId;
+
+            const tabs = ['tasks', 'guilds', 'themes'];
+            tabs.forEach(t => {
+                const element = document.getElementById(`tab_${t}`);
+                const btn = document.getElementById(`btnTab-${t}`);
+                if (t === tabId) {
+                    element.classList.remove('hidden');
+                    btn.className = "flex-1 py-2.5 text-center rounded-xl font-bold font-mono-tech text-[10px] bg-slate-900 text-emerald-400 transition flex flex-col items-center gap-1 min-h-[44px]";
+                } else {
+                    element.classList.add('hidden');
+                    btn.className = "flex-1 py-2.5 text-center rounded-xl font-bold font-mono-tech text-[10px] text-slate-400 hover:text-white transition flex flex-col items-center gap-1 min-h-[44px]";
+                }
+            });
+
+            if (tabId === 'guilds' && state.level >= 6) {
+                renderCommunityMembers();
+            }
+        };
+
+        window.renderThemesStore = function() {
+            const container = document.getElementById('themeStoreContainer');
+            container.innerHTML = '';
+
+            state.themes.forEach(theme => {
+                const card = document.createElement('div');
+                card.className = "bg-slate-950 border border-slate-800 p-3.5 rounded-2xl flex flex-col justify-between gap-3";
+
+                let actionBtnHTML = '';
+                if (theme.unlocked) {
+                    actionBtnHTML = `
+                        <button onclick="applyVisualSkin('${theme.id}')" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold font-mono-tech text-[10px] py-2 rounded-lg transition min-h-[36px]">APPLY STYLE SKIN</button>
+                    `;
+                } else {
+                    actionBtnHTML = `
+                        <button onclick="purchaseVisualSkin('${theme.id}', ${theme.cost})" class="w-full bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-bold font-mono-tech text-[10px] py-2 rounded-lg transition min-h-[36px]">REDEEM SKIN: ${theme.cost} Cr</button>
+                    `;
+                }
+
+                card.innerHTML = `
+                    <div>
+                        <div class="flex justify-between items-start">
+                            <h4 class="text-xs font-bold text-white font-mono-tech">${theme.name}</h4>
+                            ${theme.cost > 0 && !theme.unlocked ? `<span class="text-[8px] bg-indigo-950 border border-indigo-800 text-indigo-400 px-1.5 py-0.5 rounded font-mono-tech">${theme.cost} Cr</span>` : ''}
+                        </div>
+                        <p class="text-[9px] text-slate-500 leading-normal mt-1">${theme.desc}</p>
+                    </div>
+                    ${actionBtnHTML}
+                `;
+                container.appendChild(card);
+            });
+        };
+
+        window.purchaseVisualSkin = function(themeId, cost) {
+            if (state.credits < cost) {
+                showCustomAlert(
+                    "Insufficient Balances",
+                    "Perform clean transits and capture task verification snapshots to stack more credits first.",
+                    "💸",
+                    "bg-rose-500/20 border border-rose-500/40 text-rose-400"
+                );
+                return;
+            }
+
+            state.credits -= cost;
+            const theme = state.themes.find(t => t.id === themeId);
+            if (theme) theme.unlocked = true;
+
+            updateGlobalDashboardMetrics();
+            renderThemesStore();
+            applyVisualSkin(themeId);
+        };
+
+        window.applyVisualSkin = function(themeId) {
+            playSynthEffect(550, 'triangle', 0.2);
+            triggerHapticFeedback(25);
+            state.activeTheme = themeId;
+
+            const body = document.getElementById('globalBody');
+            const workspace = document.getElementById('appWorkspace');
+            const grid = document.getElementById('cyberGridBack');
+            const bgGrad = document.getElementById('workspaceGradient');
+
+            body.className = "text-slate-100 min-h-screen flex flex-col overflow-x-hidden antialiased theme-transition pb-safe";
+            workspace.className = "bg-slate-900/40 border border-slate-800/80 rounded-3xl p-4 md:p-6 backdrop-blur-sm relative overflow-hidden flex-1 flex flex-col justify-between min-h-[500px] md:min-h-[600px] theme-transition";
+            grid.style.opacity = '0';
+            grid.className = "absolute inset-0 pointer-events-none z-0 opacity-0";
+
+            if (themeId === 'forest') {
+                body.classList.add('bg-slate-950');
+                bgGrad.className = "absolute inset-0 bg-gradient-to-b from-emerald-950/10 to-transparent z-0";
+                state.petEmoji = '🌱';
+                simulateLog("[Themes Overrides] Reverted theme settings to Baseline Forest & Sand.");
+            } else if (themeId === 'cyberpunk') {
+                body.classList.add('bg-black');
+                workspace.classList.add('border-green-500/50', 'bg-slate-950');
+                grid.className = "absolute inset-0 pointer-events-none z-0 opacity-100 cyber-grid";
+                grid.style.opacity = '1';
+                bgGrad.className = "absolute inset-0 bg-gradient-to-b from-green-950/20 to-transparent z-0";
+                state.petEmoji = '🤖';
+                simulateLog("[Themes Overrides] Overrode user theme style with Premium Cyber-Punk architecture.");
+            } else if (themeId === 'solarpunk') {
+                body.classList.add('bg-amber-50/10');
+                workspace.classList.add('border-amber-400/50', 'bg-stone-900/90');
+                bgGrad.className = "absolute inset-0 bg-gradient-to-b from-yellow-900/20 to-transparent z-0";
+                state.petEmoji = '🌻';
+                simulateLog("[Themes Overrides] Overrode user theme style with Premium Solar-Punk glass elements.");
+            } else if (themeId === 'deepocean') {
+                body.classList.add('bg-slate-950');
+                workspace.classList.add('border-cyan-500/50', 'bg-cyan-950/10');
+                bgGrad.className = "absolute inset-0 bg-gradient-to-b from-cyan-950/30 to-transparent z-0";
+                state.petEmoji = '🦑';
+                simulateLog("[Themes Overrides] Applied Deep Ocean. Endangered marine avatar active.");
+            } else if (themeId === 'martian') {
+                body.classList.add('bg-stone-950');
+                workspace.classList.add('border-orange-600/50', 'bg-orange-950/10');
+                bgGrad.className = "absolute inset-0 bg-gradient-to-b from-orange-950/30 to-transparent z-0";
+                state.petEmoji = '🌵';
+                simulateLog("[Themes Overrides] Applied premium Martian Greenhouse oxidized-copper palette.");
+            }
+
+            document.getElementById('petAvatarBadge').innerText = state.petEmoji;
+            document.getElementById('companionStatus').innerText = `${themeId.toUpperCase()} STYLE ACTIVE`;
+            
+            syncUserProfileToCloud();
+        };
+
+        window.sensorOverrideTransit = function(mode) {
+            playSynthEffect(350, 'sawtooth', 0.12);
+            triggerHapticFeedback(10);
+            state.transitMode = mode;
+
+            const presets = {
+                'walking': '4.5 km/h',
+                'cycling': '18 km/h',
+                'transit': '65 km/h',
+                'driving': '85 km/h'
+            };
+
+            state.activeSpeed = presets[mode];
+            simulateLog(`[Sensors Overrides] Phone Accelerometer registered new transit: ${mode.toUpperCase()} (${state.activeSpeed})`);
+
+            document.getElementById('telemetrySpeed').innerText = state.activeSpeed;
+
+            const workspace = document.getElementById('appWorkspace');
+            const bgGrad = document.getElementById('workspaceGradient');
+
+            if (state.activeTheme === 'forest') {
+                if (mode === 'driving') {
+                    workspace.style.borderColor = "#9a3412"; // Copper orange alert border
+                    bgGrad.className = "absolute inset-0 bg-gradient-to-b from-orange-950/40 to-transparent z-0 transition-all duration-700";
+                    document.getElementById('companionStatus').innerText = "Degraded Transit Alert!";
+                    simulateLog("[Sensors Alert] Warning: Prolonged high-speed travel detected on GPS without stepper activity.");
+                } else {
+                    workspace.style.borderColor = ""; // Reset
+                    bgGrad.className = "absolute inset-0 bg-gradient-to-b from-emerald-950/10 to-transparent z-0 transition-all duration-700";
+                    document.getElementById('companionStatus').innerText = "Forest Stable";
+                }
+            }
+        };
+
+        window.apiOverrideGrid = function(type) {
+            playSynthEffect(415, 'sine', 0.1);
+            triggerHapticFeedback(10);
+            state.gridStatus = type;
+
+            if (type === 'clean') {
+                simulateLog("[PowerGrid Live API] Renewable energy supply high (Wind/Solar yield peak).");
+                dispatchSimulatedEmail(
+                    "grid-api@regionalpower.net",
+                    state.email || 'pioneer@earthledger.net',
+                    "⚡ Green Grid Window Alert - Multiplier Open!",
+                    `
+                    <p>Clean power generation is high in your grid zip code context. Run heavy appliances now to earn **double** reward credits!</p>
+                    `
+                );
+            } else {
+                simulateLog("[PowerGrid Live API] Fossil backups online. Grid carbon intensity elevated.");
+            }
+        };
+
+        window.dispatchSimulatedEmail = function(from, to, subject, htmlContent) {
+            const container = document.getElementById('simulatedMailboxContainer');
+            
+            if (container.innerHTML.includes("Mailbox idle")) {
+                container.innerHTML = '';
+            }
+
+            const mailCard = document.createElement('div');
+            mailCard.className = "bg-slate-900 border border-slate-800 p-3 rounded-xl space-y-1.5 text-slate-300 relative overflow-hidden";
+            mailCard.innerHTML = `
+                <div class="flex justify-between items-center text-[9px] text-slate-500 font-mono-tech">
+                    <span>From: ${from}</span>
+                    <span>Just Now</span>
+                </div>
+                <div class="font-bold text-white text-[11px]">${subject}</div>
+                <div class="text-[10px] text-slate-400 bg-slate-950 p-2.5 rounded border border-slate-800 mt-1">
+                    ${htmlContent}
+                </div>
+            `;
+            container.insertBefore(mailCard, container.firstChild);
+            container.scrollTop = 0;
+        };
+
+        window.simulateLog = function(message) {
+            const consoleBox = document.getElementById('devConsoleLogs');
+            const logLine = document.createElement('div');
+            const now = new Date();
+            const timeStr = `${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')}:${now.getSeconds().toString().padStart(2, '0')}`;
+            logLine.innerHTML = `<span class="text-slate-500">[${timeStr}]</span> ${message}`;
+            consoleBox.appendChild(logLine);
+            consoleBox.scrollTop = consoleBox.scrollHeight;
+        };
+
+        window.updateGlobalDashboardMetrics = function() {
+            document.getElementById('ecoPointsDisplay').innerText = state.credits;
+            document.getElementById('savedCarbonValue').innerText = `${state.carbonSaved.toFixed(1)} kg CO₂ Saved`;
+        };
+
+        window.addCheatCredits = function(amount) {
+            state.credits += amount;
+            updateGlobalDashboardMetrics();
+            simulateLog(`[Cheat System] Awarded +${amount} Eco-Credits to your profile balance.`);
+        };
+
+        window.resetApp = function() {
+            location.reload();
+        };
+
+        // Copy complete Node Signature string to clipboard using execCommand rule fallback
+        window.copyNodeSignature = function() {
+            const range = document.createRange();
+            const selection = window.getSelection();
+            const target = document.getElementById('currentUidSignature');
+            
+            range.selectNodeContents(target);
+            selection.removeAllRanges();
+            selection.addRange(range);
+            
+            try {
+                document.execCommand('copy');
+                simulateLog("[Clipboard] Unique node signature copied to active cache.");
+            } catch (err) {
+                console.error('Could not copy signature text', err);
+            }
+            selection.removeAllRanges();
+        };
+
+    </script>
+</body>
+</html>
